@@ -1,5 +1,5 @@
 # Forge 1.20.1 mod metadata.
-# ${...} placeholders are expanded by the processResources task in build.gradle.
+# Placeholders are expanded by the processResources task in build.gradle.
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
