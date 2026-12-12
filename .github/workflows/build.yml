@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,5 +38,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: blueshield-jar
-          path: build/libs/blueshield-1.1.2.jar
+          path: build/libs/blueshield-*.jar
           if-no-files-found: error
