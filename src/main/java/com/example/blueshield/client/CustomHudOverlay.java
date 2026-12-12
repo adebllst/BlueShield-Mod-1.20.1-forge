@@ -2,7 +2,6 @@ package com.example.blueshield.client;
 
 import com.example.blueshield.BlueShieldMod;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,41 +12,29 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.slf4j.Logger;
 
 /**
- * Complete replacement for the vanilla survival HUD.
+ * Complete custom survival HUD.
  *
- * <p>This single class does both jobs:</p>
- * <ul>
- *   <li>cancels vanilla health / armor / hunger / mount-health overlays in
- *       {@link RenderGuiOverlayEvent.Pre};</li>
- *   <li>draws the custom bar stack through {@link RegisterGuiOverlaysEvent}.</li>
- * </ul>
- *
- * <p>Because the annotation puts this class on the mod bus, it also registers itself on the Forge
- * bus from {@link #registerOverlay(RegisterGuiOverlaysEvent)} so the cancellation method receives
- * render events. If that registration ever fails, {@link #registered} stays false and the vanilla
- * HUD is left visible instead of ending up with no HUD at all.</p>
+ * <p>{@link RenderGuiOverlayEvent.Pre} cancels every vanilla heart/armor/food overlay;
+ * {@link RenderGuiOverlayEvent.Post} draws the whole custom HUD after the hotbar.</p>
  *
  * <pre>
- *   absorption (pure gold, only while > 0)
- *   shield     (blue)
- *   health     (red, 8 px, "current / max" text)
- *   hunger     (yellow, hidden in creative or while riding)
+ *   absorption (gold, current / 16, only while > 0)
+ *   shield     (blue, current / max)
+ *   health     (red, 8 px, current / max)
+ *   hunger     (yellow, current / 20)
  * </pre>
+ *
+ * <p>The left and right sides of the hotbar show the vanilla-style iron chestplate icon with
+ * the armor value, and the diamond chestplate icon with the armor toughness value.</p>
  */
-@Mod.EventBusSubscriber(modid = BlueShieldMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = BlueShieldMod.MODID, value = Dist.CLIENT)
 public final class CustomHudOverlay {
-
-    private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final int WIDTH = 182;
     private static final int HEALTH_HEIGHT = 8;
@@ -57,15 +44,16 @@ public final class CustomHudOverlay {
     /** Distance from the bottom of the screen to the top of the hunger bar. */
     private static final int STACK_BOTTOM_OFFSET = 59;
 
+    /** Damage absorption is always measured against 16 points. */
+    private static final float MAX_ABSORPTION = 16.0F;
+    private static final int ABSORPTION_GOLD = 0xFFFFD700;
+
     private static final ResourceLocation BAR_BG = texture("bar_bg");
     private static final ResourceLocation BAR_RED = texture("bar_red");
     private static final ResourceLocation BAR_BLUE = texture("bar_blue");
     private static final ResourceLocation BAR_YELLOW = texture("bar_yellow");
-
-    /** ARGB pure gold used for the absorption fill. */
-    private static final int ABSORPTION_GOLD = 0xFFFFD700;
-
-    private static boolean registered;
+    private static final ResourceLocation ICON_ARMOR = texture("icon_armor");
+    private static final ResourceLocation ICON_TOUGHNESS = texture("icon_toughness");
 
     private CustomHudOverlay() {
     }
@@ -75,53 +63,34 @@ public final class CustomHudOverlay {
     }
 
     @SubscribeEvent
-    public static void registerOverlay(RegisterGuiOverlaysEvent event) {
-        event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "custom_hud", CustomHudOverlay::render);
-
-        // The annotation puts this class on the mod bus; render events are on the Forge bus.
-        MinecraftForge.EVENT_BUS.register(ForgeEvents.class);
-        registered = true;
-        LOGGER.info("Blue Shield HUD registered (bars + absorption + armor/toughness text)");
-    }
-
-    public static boolean isRegistered() {
-        return registered;
-    }
-
-    /**
-     * Forge-bus listener. Kept as a nested class so the mod-bus event handler is not re-registered
-     * on the Forge bus.
-     */
-    public static final class ForgeEvents {
-
-        private ForgeEvents() {
-        }
-
-        @SubscribeEvent
-        public static void onRenderOverlayPre(RenderGuiOverlayEvent.Pre event) {
-            // Fail safe: never hide the vanilla HUD unless our replacement is actually registered.
-            if (!registered) {
-                return;
-            }
-
-            ResourceLocation id = event.getOverlay().id();
-            if (id.equals(VanillaGuiOverlay.PLAYER_HEALTH.id())
-                    || id.equals(VanillaGuiOverlay.ARMOR_LEVEL.id())
-                    || id.equals(VanillaGuiOverlay.FOOD_LEVEL.id())
-                    || id.equals(VanillaGuiOverlay.MOUNT_HEALTH.id())) {
-                event.setCanceled(true);
-            }
+    public static void onRenderOverlayPre(RenderGuiOverlayEvent.Pre event) {
+        ResourceLocation id = event.getOverlay().id();
+        if (id.equals(VanillaGuiOverlay.PLAYER_HEALTH.id())
+                || id.equals(VanillaGuiOverlay.ARMOR_LEVEL.id())
+                || id.equals(VanillaGuiOverlay.FOOD_LEVEL.id())
+                || id.equals(VanillaGuiOverlay.MOUNT_HEALTH.id())) {
+            event.setCanceled(true);
         }
     }
 
-    private static void render(ForgeGui gui, GuiGraphics graphics, float partialTick,
-                               int screenWidth, int screenHeight) {
-        Minecraft minecraft = gui.getMinecraft();
+    @SubscribeEvent
+    public static void onRenderOverlayPost(RenderGuiOverlayEvent.Post event) {
+        if (!event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null || minecraft.player == null || minecraft.options.hideGui) {
             return;
         }
 
-        Player player = minecraft.player;
+        render(event.getGuiGraphics(), minecraft, minecraft.player,
+                event.getWindow().getGuiScaledWidth(),
+                event.getWindow().getGuiScaledHeight());
+    }
+
+    private static void render(GuiGraphics graphics, Minecraft minecraft, Player player,
+                               int screenWidth, int screenHeight) {
         if (player.isSpectator()) {
             return;
         }
@@ -168,7 +137,6 @@ public final class CustomHudOverlay {
         if (ratio > 0.0F) {
             float brightness = 1.0F;
             if (ratio < 0.25F) {
-                // Low-health pulse: dim the red fill with a sine wave so it visibly throbs.
                 double wave = (Math.sin(System.currentTimeMillis() / 180.0D) + 1.0D) * 0.5D;
                 brightness = 0.55F + 0.45F * (float) wave;
             }
@@ -198,9 +166,8 @@ public final class CustomHudOverlay {
     }
 
     /**
-     * Absorption bar above the blue shield bar. The background is the shared dark frame; the fill
-     * is a solid pure-gold rectangle (0xFFFFD700), so it is visible even if the optional
-     * bar_gold.png texture is absent.
+     * Damage absorption bar above the blue shield bar. The maximum is fixed at 16, so the fill
+     * ratio is {@code min(1, absorption / 16)}. If the player has no absorption, nothing is drawn.
      */
     private static void drawAbsorption(GuiGraphics graphics, Font font, Player player, int left, int y) {
         float absorption = player.getAbsorptionAmount();
@@ -208,52 +175,52 @@ public final class CustomHudOverlay {
             return;
         }
 
-        float maxAbsorption = Math.max(player.getMaxHealth(), absorption);
-        if (maxAbsorption <= 0.0F) {
-            maxAbsorption = absorption;
-        }
-        float ratio = clamp(absorption / maxAbsorption);
+        float ratio = clamp(absorption / MAX_ABSORPTION);
 
         blit(graphics, BAR_BG, left, y, WIDTH, SMALL_HEIGHT);
 
         int fillWidth = Math.max(1, Math.round((WIDTH - 2) * ratio));
         graphics.fill(left + 1, y + 1, left + 1 + fillWidth, y + SMALL_HEIGHT - 1, ABSORPTION_GOLD);
 
-        drawBarText(graphics, font, Math.round(absorption) + " / " + Math.round(maxAbsorption),
-                left + WIDTH / 2, y - 1);
+        drawBarText(graphics, font, Math.round(absorption) + " / 16", left + WIDTH / 2, y - 1);
     }
 
     /**
-     * Armor on the left of the hotbar and armor toughness on the right.
-     *
-     * <p>The armor value uses {@code player.getArmorValue()}; toughness is read from the attribute
-     * with an explicit null check. The text baseline is aligned with the hotbar centre.</p>
+     * Iron chestplate icon + armor number on the left, diamond chestplate icon + toughness number
+     * on the right. Both groups are vertically aligned with the bottom of the bar stack so they
+     * stay clear of the hotbar and the offhand slot.
      */
     private static void drawGearStats(GuiGraphics graphics, Font font, Player player,
                                       int screenWidth, int screenHeight) {
         int center = screenWidth / 2;
-        int y = screenHeight - STACK_BOTTOM_OFFSET + SMALL_HEIGHT - 8;
+        int textY = screenHeight - STACK_BOTTOM_OFFSET + SMALL_HEIGHT - 8;
+        int iconY = textY - 4;
 
         int armorValue = player.getArmorValue();
-        String armorText = "护甲: " + armorValue;
-        int armorWidth = font.width(armorText);
-        int armorX = center - 120 - armorWidth / 2;
-        if (armorX < 2) {
-            armorX = 2;
-        }
-        graphics.fill(armorX - 2, y - 1, armorX + armorWidth + 2, y + 9, 0x66000000);
-        graphics.drawString(font, armorText, armorX, y, 0xFFFFFF, true);
+        drawIconStat(graphics, font, ICON_ARMOR, Integer.toString(armorValue),
+                center - 110, iconY, textY, screenWidth);
 
         AttributeInstance toughnessAttribute = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
-        double toughnessValue = toughnessAttribute == null ? 0.0D : toughnessAttribute.getValue();
-        String toughnessText = "韧性: " + Math.round(toughnessValue);
-        int toughnessWidth = font.width(toughnessText);
-        int toughnessX = center + 100;
-        if (toughnessX + toughnessWidth > screenWidth - 4) {
-            toughnessX = screenWidth - 4 - toughnessWidth;
+        double toughness = toughnessAttribute == null ? 0.0D : toughnessAttribute.getValue();
+        drawIconStat(graphics, font, ICON_TOUGHNESS, Long.toString(Math.round(toughness)),
+                center + 110, iconY, textY, screenWidth);
+    }
+
+    private static void drawIconStat(GuiGraphics graphics, Font font, ResourceLocation icon,
+                                     String value, int groupCenterX, int iconY, int textY,
+                                     int screenWidth) {
+        int textWidth = font.width(value);
+        int groupWidth = 16 + 2 + textWidth;
+        int groupX = groupCenterX - groupWidth / 2;
+        if (groupX < 2) {
+            groupX = 2;
         }
-        graphics.fill(toughnessX - 2, y - 1, toughnessX + toughnessWidth + 2, y + 9, 0x66000000);
-        graphics.drawString(font, toughnessText, toughnessX, y, 0xFFFFFF, true);
+        if (groupX + groupWidth > screenWidth - 2) {
+            groupX = screenWidth - 2 - groupWidth;
+        }
+
+        graphics.blit(icon, groupX, iconY, 16, 16, 0.0F, 0.0F, 16, 16, 16, 16);
+        graphics.drawString(font, value, groupX + 18, textY, 0xFFFFFF, true);
     }
 
     private static void drawHunger(GuiGraphics graphics, Font font, Player player, int left, int y) {
@@ -281,16 +248,11 @@ public final class CustomHudOverlay {
         graphics.drawString(font, text, centerX - width / 2, y, 0xFFFFFF, true);
     }
 
-    /** Draws the full 256x16 texture scaled into the destination rectangle. */
     private static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y,
                              int width, int height) {
         graphics.blit(texture, x, y, width, height, 0.0F, 0.0F, 256, 16, 256, 16);
     }
 
-    /**
-     * Draws a proportional fill: the source texture is cropped to the same ratio and stretched
-     * into the destination width while keeping the gradient and top highlight.
-     */
     private static void blitFill(GuiGraphics graphics, ResourceLocation texture, int x, int y,
                                  int width, int height, float ratio) {
         if (ratio <= 0.0F) {

@@ -54,7 +54,8 @@ python3 tools/generate_texture_specs.py --client-jar /path/to/1.20.1/client.jar
 ## Provenance
 
 The item and effect shapes are recolours of the vanilla 1.20.1 golden apple and the vanilla
-`regeneration.png` / `health_boost.png` icons. These are Mojang assets: fine for personal/learning
+`regeneration.png` / `health_boost.png` icons. `icon_armor.png` / `icon_toughness.png` are the
+vanilla iron/diamond chestplate item textures copied from the 1.20.1 client jar. These are Mojang assets: fine for personal/learning
 use, but check the licence before publishing.
 
 No `.png.mcmeta` files are needed — all textures are static; effect icons are stitched into

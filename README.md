@@ -52,6 +52,12 @@ BlueShield/
 │   │   └── ReplaceItemLootModifier.java
 │   ├── compat/
 │   │   └── TaczCompat.java      反射监听 TACZ 枪械事件
+│   ├── config/
+│   │   └── BlueShieldConfig.java ForgeConfigSpec（护甲/韧性公式）
+│   ├── mixin/
+│   │   ├── CombatRulesMixin.java       独立护甲/韧性乘区
+│   │   ├── LivingEntityMixin.java      捕获 DamageSource 供过滤用
+│   │   └── DamageSourceContext.java    两个 Mixin 共享的 ThreadLocal
 │   ├── client/
 │   │   ├── CustomHudOverlay.java 条状 HUD + 原版 HUD 取消（单类）
 │   │   ├── ClientShieldData.java 客户端缓存
@@ -61,6 +67,7 @@ BlueShield/
 │       └── ShieldSyncPacket.java float shield + float max
 ├── src/main/resources/
 │   ├── META-INF/mods.toml
+│   ├── blueshield.mixins.json
 │   ├── pack.mcmeta
 │   ├── assets/blueshield/lang/{en_us,zh_cn}.json
 │   ├── assets/blueshield/textures/gui/bar_{bg,red,blue,yellow,gold}.png
@@ -82,7 +89,7 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.1.4.jar
+./gradlew build          # 产物：build/libs/blueshield-1.2.0.jar
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -95,7 +102,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.4.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.2.0.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -171,18 +178,53 @@ raw
 
 ### 条状 HUD
 
-`CustomHudOverlay` 通过 `RegisterGuiOverlaysEvent` 注册到经验条之后，并在同一个类里用 `RenderGuiOverlayEvent.Pre` 取消原版 HUD。这样即使快捷栏/经验条被隐藏，条状 UI 仍会渲染（旧版 `RenderGuiOverlayEvent.Post` 方案依赖 hotbar，容易表现为“UI 没进游戏”）。
+`CustomHudOverlay` 在 `RenderGuiOverlayEvent.Pre` 取消原版 HUD，在 `RenderGuiOverlayEvent.Post`（HOTBAR 之后）绘制全部自定义 UI。
 
 - 同一个类取消 `PLAYER_HEALTH`、`ARMOR_LEVEL`、`FOOD_LEVEL`、`MOUNT_HEALTH`，不再渲染红心、金心、鸡腿、护甲图标和原版坐骑血条。
 - 条状 UI 位于快捷栏/经验条/氧气条上方，182px 宽居中。
-- 从下到上：饥饿条（6px）→ 生命条（8px，红条 + 居中 `当前 / 最大` 白字阴影）→ 护盾条（6px）→ 伤害吸收金条（6px，仅吸收量 > 0 时出现）。
+- 从下到上：饥饿条（6px）→ 生命条（8px，红条 + 居中 `当前 / 最大` 白字阴影）→ 护盾条（6px）→ 伤害吸收金条（6px，仅吸收量 > 0 时出现，固定按 16 点满条）。
 - 生命低于 25% 时，红色填充层用 `Math.sin` 做 0.55–1.0 的亮度脉冲。
 - 护盾为 0 时只画暗色底框，不画蓝色填充。
-- 四条横条都带居中数值：生命 `当前/最大`、护盾 `当前/最大`、饥饿 `当前/20`、吸收 `当前/最大`；伤害吸收用纯金色 `0xFFFFD700` 实心矩形画在护盾条上方。
+- 四条横条都带居中数值：生命 `当前/最大`、护盾 `当前/最大`、饥饿 `当前/20`、吸收 `当前/16`；伤害吸收用纯金色 `0xFFFFD700` 实心矩形画在护盾条上方，超过 16 按满条绘制。
 - 创造模式隐藏饥饿条；旁观者隐藏全部；骑马/坐骑时隐藏饥饿条，并把坐骑血量画在生命条位置（文字也显示坐骑血量）。
-- 快捷栏左右各显示装备数值：左侧 `护甲: XX`（以 `center - 120` 为中心），右侧 `韧性: XX`（从 `center + 100` 开始），文字底边与饥饿条底边对齐，避开快捷栏和副手槽；旁观者隐藏。
+- 快捷栏左右显示“图标 + 纯数字”：左侧铁胸甲图标 + 护甲值（整体以 `center - 110` 为中心），右侧钻石胸甲图标 + 韧性值（整体以 `center + 110` 为中心）；图标 16×16，文字底边与饥饿条底边对齐，避开快捷栏和副手槽；旁观者隐藏。
 - 原版红心、金心、蓝心全部不再绘制：`CustomHudOverlay` 取消 `PLAYER_HEALTH`/`ARMOR_LEVEL`/`FOOD_LEVEL`/`MOUNT_HEALTH`，旧版蓝心 HUD（`ShieldHudOverlay`）已从工程中删除。
 - 条贴图统一 256×16；底框缩放到 182×高度，填充层按比例裁剪源宽度再拉伸，支持任意比例。
+
+## 护甲/韧性减伤公式
+
+`CombatRulesMixin` 把原版合并的护甲/韧性公式替换为两个**独立乘区**：
+
+```text
+armorMultiplier     = K / (K + armor)
+toughnessMultiplier = T / (T + toughness)
+multiplier          = max(armorMultiplier * toughnessMultiplier, minDamageMultiplier)
+finalDamage         = damage * multiplier
+```
+
+- 默认 `K = 40.0`、`T = 20.0`、`minDamageMultiplier = 0.0`。
+- 护甲与韧性不是同分母相加；任意一项再高也只会让对应乘区趋近 0，默认没有天然 100% 免疫。
+- 保护附魔在原版流程中位于 `getDamageAfterAbsorb` 之后，本 Mixin 不会重复计算保护。
+- 1.20.1 实际方法是 `getDamageAfterAbsorb(FFF)F`（没有 DamageSource）；代码以它为主注入点，并保留一个 `require = 0` 的四参注入，供提供该重载的环境使用。
+- `applyToAllDamageSources = false` 时，通过 `LivingEntityMixin` 捕获的 `DamageSource` 只放行有直接 `LivingEntity` 攻击者的伤害；环境伤害保持原版。
+- 两个 Mixin 都使用 `require = 0`，配置 `"required": false`；目标缺失或与其他 Mixin 冲突时不会崩溃，Mixin/模组日志会留下记录。无法取得 `DamageSource` 时会输出一次警告。
+
+配置文件：`config/blueshield-common.toml`
+
+```toml
+[damage_reduction]
+enabled = true
+armorConstant = 40.0
+toughnessConstant = 20.0
+minDamageMultiplier = 0.0
+applyToAllDamageSources = true
+```
+
+兼容性：
+
+- **TaCZ**：护甲穿透伤害绕过 `CombatRules`，本功能只影响非穿透部分，符合预期；没有修改 TaCZ 源码。
+- **AttributeFix**：不修改 `RangedAttribute` 上限，也不重复改属性；公式使用调用方传入的当前护甲/韧性。
+- **其他 CombatRules Mixin**：`require = 0` + 非必需配置优先保证不崩溃；多个 HEAD 注入按加载顺序执行，先取消的会生效。
 
 ## 纹理
 
@@ -192,7 +234,9 @@ raw
 | `textures/gui/bar_red.png` | 256×16 | 生命条红色填充 |
 | `textures/gui/bar_blue.png` | 256×16 | 护盾条蓝色填充 |
 | `textures/gui/bar_yellow.png` | 256×16 | 饥饿条黄色填充 |
-| `textures/gui/bar_gold.png` | 256×16 | 伤害吸收金色填充 |
+| `textures/gui/bar_gold.png` | 256×16 | 伤害吸收金色填充（当前代码用纯金色矩形，作为备用） |
+| `textures/gui/icon_armor.png` | 16×16 | 快捷栏左侧铁胸甲图标 |
+| `textures/gui/icon_toughness.png` | 16×16 | 快捷栏右侧钻石胸甲图标 |
 | `textures/mob_effect/shield_regeneration.png` | 18×18 | 护盾恢复图标 |
 | `textures/mob_effect/shield_boost.png` | 18×18 | 护盾提升图标 |
 | `textures/mob_effect/fracture.png` | 18×18 | 破碎 Debuff 图标（裂纹蓝心） |

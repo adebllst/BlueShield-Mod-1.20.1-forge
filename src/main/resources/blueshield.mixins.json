@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.example.blueshield.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "blueshield.refmap.json",
+  "mixins": [
+    "CombatRulesMixin",
+    "LivingEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
