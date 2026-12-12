@@ -74,7 +74,7 @@ BlueShield/
 └── tools/
     ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成物品/效果纹理规格
     ├── generate_bar_textures.py   生成 5 张 256×16 条状 HUD 贴图
-    └── textures/*.json            可编辑的像素规格（9×9 / 16×16 / 18×18）
+    └── textures/*.json            可编辑的像素规格（16×16 / 18×18）
 ```
 
 ## 构建与运行
@@ -83,7 +83,7 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.1.2.jar
+./gradlew build          # 产物：build/libs/blueshield-1.1.3.jar
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -96,7 +96,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.2.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.3.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -181,6 +181,8 @@ raw
 - 护盾为 0 时只画暗色底框，不画蓝色填充。
 - 饥饿条用黄色填充，饱和度用 35% alpha 的浅黄色叠加层表示。
 - 创造模式隐藏饥饿条；旁观者隐藏全部；骑马/坐骑时隐藏饥饿条，并把坐骑血量画在生命条位置（文字也显示坐骑血量）。
+- 快捷栏左右各显示装备数值：左侧 `ARMOR 护甲值`，右侧 `TOUGHNESS 韧性值`，文字基线对齐快捷栏中心；骑马和旁观者时隐藏。
+- 原版红心、金心、蓝心全部不再绘制：`VanillaHudHider` 取消 `PLAYER_HEALTH`/`ARMOR_LEVEL`/`FOOD_LEVEL`/`MOUNT_HEALTH`，旧版蓝心 HUD（`ShieldHudOverlay`）已从工程中删除。
 - 条贴图统一 256×16；底框缩放到 182×高度，填充层按比例裁剪源宽度再拉伸，支持任意比例。
 
 ## 纹理
@@ -199,7 +201,7 @@ raw
 | `textures/item/diamond_apple.png` | 16×16 | 钻石苹果物品图标 |
 
 - **不需要 `.png.mcmeta`。** `.mcmeta` 只用于动画纹理或纹理图集配置；这些是静态 GUI/效果图标。效果图标会由 `minecraft:mob_effects` 图集的 directory source 自动拼接，文件名与注册名一致即可（`shield_regeneration`、`shield_boost`）。
-- 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD 与 `blue_heart*.png` 已移除。
+- 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD、`blue_heart*.png` 与对应像素规格均已移除。
 - 铁苹果/钻石苹果由原版金苹果 16×16 轮廓换色而来；破碎图标在护盾恢复蓝心上叠加深蓝色裂纹。效果图标保持原版 18×18（16×16 会被图集放大发糊），物品图标为 16×16。
 - 想换风格直接改 `tools/textures/*.json`（像素网格 + 调色板），或替换同名 PNG（保持尺寸）。
 

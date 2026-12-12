@@ -8,6 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraftforge.api.distmarker.Dist;
@@ -115,6 +116,10 @@ public final class CustomHudOverlay {
             drawHunger(graphics, player, left, hungerY);
         }
 
+        if (!mounted) {
+            drawGearStats(graphics, minecraft.font, player, screenWidth, screenHeight);
+        }
+
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.disableBlend();
     }
@@ -161,6 +166,30 @@ public final class CustomHudOverlay {
         float maxAbsorption = Math.max(player.getMaxHealth(), absorption);
         blitFill(graphics, BAR_GOLD, left + 1, y + 1, WIDTH - 2, SMALL_HEIGHT - 2,
                 clamp(absorption / maxAbsorption));
+    }
+
+    /**
+     * Armor and armor-toughness values on the left/right of the hotbar. The text baseline is
+     * aligned with the hotbar centre, and the values are hidden while riding (the mount replaces
+     * the health bar) and while in spectator mode (the whole overlay returns earlier).
+     */
+    private static void drawGearStats(GuiGraphics graphics, Font font, Player player,
+                                      int screenWidth, int screenHeight) {
+        int center = screenWidth / 2;
+        int y = screenHeight - 15;
+
+        String armorText = "ARMOR " + Math.round(player.getAttributeValue(Attributes.ARMOR));
+        int armorWidth = font.width(armorText);
+        int armorX = Math.max(2, center - 95 - armorWidth);
+        graphics.drawString(font, armorText, armorX, y, 0xFFFFFF, true);
+
+        String toughnessText = "TOUGHNESS " + Math.round(player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+        int toughnessWidth = font.width(toughnessText);
+        int toughnessX = center + 95;
+        if (toughnessX + toughnessWidth > screenWidth - 2) {
+            toughnessX = screenWidth - 2 - toughnessWidth;
+        }
+        graphics.drawString(font, toughnessText, toughnessX, y, 0xFFFFFF, true);
     }
 
     private static void drawHunger(GuiGraphics graphics, Player player, int left, int y) {

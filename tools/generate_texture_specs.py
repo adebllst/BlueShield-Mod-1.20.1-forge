@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Regenerate the editable pixel-art specs for Blue Shield's textures.
 
-The specs under tools/textures/ are the source of truth for the PNGs shipped in
-src/main/resources. This script rebuilds them from a vanilla 1.20.1 client jar by
-cropping the vanilla sprites and remapping their red palette to blue.
+The item/effect specs under tools/textures/ are the source of truth for the PNGs
+shipped in src/main/resources. This script rebuilds them from a vanilla 1.20.1
+client.jar by cropping the vanilla sprites and remapping their colours.
 
 Usage:
     python3 tools/generate_texture_specs.py --client-jar ~/.minecraft/versions/1.20.1/1.20.1.jar
@@ -24,22 +24,6 @@ from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
-
-# 1.20.1 assets/minecraft/textures/gui/icons.png layout (9x9 sprites).
-HEART_CROPS = {
-    "blue_heart": (52, 0),
-    "blue_heart_half": (61, 0),
-    "blue_heart_background": (16, 0),
-}
-
-# Vanilla red palette -> blue palette.
-HEART_COLORS = {
-    (255, 19, 19, 255): "2166FF",   # main red -> main blue
-    (187, 19, 19, 255): "1A44C8",   # shadow
-    (255, 200, 200, 255): "C2DAFF", # highlight
-    (0, 0, 0, 255): "000000",       # container outline
-    (40, 40, 40, 255): "1B2547",    # container fill
-}
 
 # 1.20.1 assets/minecraft/textures/mob_effect/<vanilla>.png (18x18).
 EFFECT_SOURCES = {
@@ -127,14 +111,6 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     with zipfile.ZipFile(args.client_jar) as jar:
-        icons = read_png(jar, "assets/minecraft/textures/gui/icons.png")
-        for name, (x, y) in HEART_CROPS.items():
-            spec = to_spec(icons.crop((x, y, x + 9, y + 9)), HEART_COLORS, name)
-            (out_dir / f"{name}.json").write_text(
-                json.dumps(spec, indent=2) + "\n", encoding="utf-8"
-            )
-            print(f"wrote {out_dir / (name + '.json')} ({len(spec['rows'])}x{len(spec['rows'][0])})")
-
         for name, source in EFFECT_SOURCES.items():
             image = read_png(jar, f"assets/minecraft/textures/mob_effect/{source}.png")
             spec = to_spec(image, EFFECT_COLORS, name)
