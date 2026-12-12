@@ -1,6 +1,6 @@
 # 蓝心护盾（Blue Shield）
 
-Minecraft **1.20.1** / Forge **47.2.0+** / Java **17** 的护盾模组：在生命值之前额外吸收伤害，用底部条状 HUD 显示生命、护盾、饥饿与伤害吸收。
+Minecraft **1.20.1** / Forge **47.4.29+** / Java **17** 的护盾模组：在生命值之前额外吸收伤害，用底部条状 HUD 显示生命、护盾、饥饿与伤害吸收。
 
 ```
 shieldMax = 护甲值 + 2 × 盔甲韧性 + 护盾附魔等级 + 4 × 护盾提升等级 - 破碎点数
@@ -205,7 +205,7 @@ finalDamage         = damage * multiplier
 - 默认 `K = 40.0`、`T = 20.0`、`minDamageMultiplier = 0.0`。
 - 护甲与韧性不是同分母相加；任意一项再高也只会让对应乘区趋近 0，默认没有天然 100% 免疫。
 - 保护附魔在原版流程中位于 `getDamageAfterAbsorb` 之后，本 Mixin 不会重复计算保护。
-- 1.20.1 实际方法是 `getDamageAfterAbsorb(FFF)F`（没有 DamageSource）；代码以它为主注入点，并保留一个 `require = 0` 的四参注入，供提供该重载的环境使用。
+- 1.20.1 实际方法是 `getDamageAfterAbsorb(FFF)F`（没有 DamageSource）；代码只注入这个真实存在的方法。四参重载在 1.20.1 不存在，不创建永远匹配不到的空注入点。
 - `applyToAllDamageSources = false` 时，通过 `LivingEntityMixin` 捕获的 `DamageSource` 只放行有直接 `LivingEntity` 攻击者的伤害；环境伤害保持原版。
 - 两个 Mixin 都使用 `require = 0`，配置 `"required": false`；目标缺失或与其他 Mixin 冲突时不会崩溃，Mixin/模组日志会留下记录。无法取得 `DamageSource` 时会输出一次警告。
 

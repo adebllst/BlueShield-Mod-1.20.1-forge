@@ -22,8 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * </pre>
  *
  * <p>1.20.1's real method is {@code getDamageAfterAbsorb(FFF)F}; there is no DamageSource
- * parameter. A {@code require = 0} four-argument injection is also kept for environments where a
- * mod supplies that overload. It is not required for 1.20.1.</p>
+ * parameter, so this mixin targets that exact signature. A four-argument overload does not exist
+ * in vanilla/Forge 1.20.1.</p>
  *
  * <p>Protection enchantments are applied later by vanilla, so this class intentionally does not
  * touch them.</p>
@@ -36,22 +36,6 @@ public abstract class CombatRulesMixin {
 
     @Unique
     private static boolean warnedMissingSource;
-
-    /**
-     * Optional four-argument overload, retained for compatibility with environments that provide
-     * it. On plain Forge 1.20.1 this target does not exist; {@code require = 0} keeps it optional.
-     */
-    @Inject(
-            method = "getDamageAfterAbsorb(FFFLnet/minecraft/world/damagesource/DamageSource;)F",
-            at = @At("HEAD"),
-            cancellable = true,
-            require = 0
-    )
-    private static void blueshield$replaceFourArg(float damage, float armor, float toughness,
-                                                  DamageSource source,
-                                                  CallbackInfoReturnable<Float> cir) {
-        blueshield$apply(damage, armor, toughness, source, cir);
-    }
 
     /**
      * The actual 1.20.1 target. Armor and toughness are supplied by the caller, so this method
