@@ -42,13 +42,37 @@ public class ReplaceItemLootModifier extends LootModifier {
 
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        for (int i = 0; i < generatedLoot.size(); i++) {
-            ItemStack stack = generatedLoot.get(i);
-            if (!stack.isEmpty() && stack.is(target) && context.getRandom().nextDouble() < chance) {
-                generatedLoot.set(i, new ItemStack(replacement, stack.getCount()));
+        // Roll once per individual item, not once per stack: a stack of 5 iron ingots can yield
+        // 0..5 apples and the remaining ingots stay in the loot.
+        ObjectArrayList<ItemStack> result = new ObjectArrayList<>(generatedLoot.size());
+
+        for (ItemStack stack : generatedLoot) {
+            if (stack.isEmpty() || !stack.is(target)) {
+                result.add(stack);
+                continue;
+            }
+
+            int count = stack.getCount();
+            int replaced = 0;
+            for (int i = 0; i < count; i++) {
+                if (context.getRandom().nextDouble() < chance) {
+                    replaced++;
+                }
+            }
+
+            if (replaced <= 0) {
+                result.add(stack);
+            } else {
+                result.add(new ItemStack(replacement, replaced));
+                if (replaced < count) {
+                    ItemStack remaining = stack.copy();
+                    remaining.setCount(count - replaced);
+                    result.add(remaining);
+                }
             }
         }
-        return generatedLoot;
+
+        return result;
     }
 
     @Override

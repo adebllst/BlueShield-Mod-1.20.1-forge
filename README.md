@@ -81,7 +81,7 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.1.0.jar
+./gradlew build          # 产物：build/libs/blueshield-1.1.1.jar
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -94,7 +94,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.0.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.1.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -108,6 +108,7 @@ export JAVA_HOME=/path/to/jdk-17
 | 快速修复 Fast Regen | 1 | 每件装备 -1 秒回盾等待，最低 3 秒 | 护甲、盾牌 |
 
 - `/enchant` 可以直接刷满级（`getMaxLevel()` 返回上限）；`getMinCost/getMaxCost` 让高等级无法在附魔台自然出现。
+- 战利品/附魔台分类已分开：破盾、破碎使用 `WEAPON`（剑/斧），护盾、快速修复使用 `WEARABLE`（护甲/盾牌）。这样末地城的武器不会再刷出护盾/快速修复，护甲也不会刷出破盾/破碎。弓/弩/三叉戟/TACZ 枪械可用 `/enchant` 或铁砧附魔。
 - 破碎用自定义 `fracture` 效果存储点数（amplifier = 点数 - 1），60 秒后整体消失；每次命中刷新时间并累加，最低把上限降到 0。
 - 触发点：近战走 `LivingHurtEvent` 的攻击者主手；原版箭矢通过 `AbstractArrow#getOwner()` 找射手，读取其主/副手的弓弩；TACZ 通过反射监听 `EntityHurtByGunEvent.Pre`。同一 tick 有去重保护，避免枪械事件和 `LivingHurtEvent` 双算。
 
@@ -126,8 +127,10 @@ export JAVA_HOME=/path/to/jdk-17
 
 `data/forge/loot_modifiers/global_loot_modifiers.json` 启用两个全局修改器：
 
-- 任何战利品池中的 `minecraft:iron_ingot` 每个堆叠 10% 概率替换为 `blueshield:iron_apple`；
-- `minecraft:diamond` 每个堆叠 10% 概率替换为 `blueshield:diamond_apple`。
+- 任何战利品池中的 **每一个** `minecraft:iron_ingot` 独立 10% 概率替换为 `blueshield:iron_apple`；
+- **每一个** `minecraft:diamond` 独立 10% 概率替换为 `blueshield:diamond_apple`。
+
+不是“整个堆叠/整个箱子判定一次”：一个 5 铁锭的堆叠会逐个判定，可能得到 0–5 个铁苹果，剩余铁锭保留；钻石同理。
 
 ### TACZ 兼容
 
@@ -233,7 +236,7 @@ python3 -B .../deterministic-pixel-art/scripts/pixel_art.py render \
 - 先吃铁苹果再吃钻石苹果：HUD 上限增加 `(5+20)×4 = 100`；8 分钟后只扣掉 20 级。
 - 用破盾 X 打有盾玩家：目标当前护盾立刻 -10；用破碎 V 连打 4 次：上限 -20（20 点封顶），60 秒后恢复。
 - 附魔台：检查高等级（护盾 IV+、破盾 V+、破碎 IV+）不会自然出现。
-- 战利品：`/loot give @s loot minecraft:chests/simple_dungeon` 多次，观察铁锭/钻石被替换。
+- 战利品：`/loot give @s loot minecraft:chests/simple_dungeon` 多次，观察每个铁锭/钻石独立 10% 被替换；5 个铁锭应可能出现 0–5 个苹果并保留剩余铁锭。
 - TACZ：给枪附魔破盾/破碎，射击有盾玩家；无 TACZ 时模组仍正常启动。
 
 ### 基础测试

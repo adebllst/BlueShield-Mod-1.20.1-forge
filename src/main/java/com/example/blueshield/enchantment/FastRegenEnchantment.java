@@ -15,7 +15,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
 public class FastRegenEnchantment extends Enchantment {
 
     public FastRegenEnchantment() {
-        super(Rarity.UNCOMMON, EnchantmentCategory.BREAKABLE, ShieldCapacityEnchantment.allSlots());
+        super(Rarity.UNCOMMON, EnchantmentCategory.WEARABLE, ShieldCapacityEnchantment.allSlots());
     }
 
     @Override

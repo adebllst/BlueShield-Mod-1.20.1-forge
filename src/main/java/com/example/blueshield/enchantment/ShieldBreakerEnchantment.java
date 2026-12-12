@@ -16,7 +16,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
 public class ShieldBreakerEnchantment extends Enchantment {
 
     public ShieldBreakerEnchantment() {
-        super(Rarity.UNCOMMON, EnchantmentCategory.BREAKABLE,
+        super(Rarity.UNCOMMON, EnchantmentCategory.WEAPON,
                 new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND});
     }
 

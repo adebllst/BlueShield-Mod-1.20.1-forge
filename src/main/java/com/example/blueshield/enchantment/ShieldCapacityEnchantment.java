@@ -15,7 +15,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
 public class ShieldCapacityEnchantment extends Enchantment {
 
     public ShieldCapacityEnchantment() {
-        super(Rarity.RARE, EnchantmentCategory.BREAKABLE, allSlots());
+        super(Rarity.RARE, EnchantmentCategory.WEARABLE, allSlots());
     }
 
     static EquipmentSlot[] allSlots() {

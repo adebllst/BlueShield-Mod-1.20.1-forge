@@ -16,7 +16,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
 public class FractureEnchantment extends Enchantment {
 
     public FractureEnchantment() {
-        super(Rarity.RARE, EnchantmentCategory.BREAKABLE,
+        super(Rarity.RARE, EnchantmentCategory.WEAPON,
                 new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND});
     }
 
