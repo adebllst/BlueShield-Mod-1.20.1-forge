@@ -53,8 +53,7 @@ BlueShield/
 │   ├── compat/
 │   │   └── TaczCompat.java      反射监听 TACZ 枪械事件
 │   ├── client/
-│   │   ├── CustomHudOverlay.java 条状 HUD（RegisterGuiOverlaysEvent）
-│   │   ├── VanillaHudHider.java  取消原版生存 HUD
+│   │   ├── CustomHudOverlay.java 条状 HUD + 原版 HUD 取消（单类）
 │   │   ├── ClientShieldData.java 客户端缓存
 │   │   └── ClientEvents.java     退出世界时清缓存
 │   └── network/
@@ -172,17 +171,17 @@ raw
 
 ### 条状 HUD
 
-`CustomHudOverlay` 通过 `RegisterGuiOverlaysEvent` 注册到经验条之后，`VanillaHudHider` 在 `RenderGuiOverlayEvent.Pre` 取消原版 HUD。这样即使快捷栏/经验条被隐藏，条状 UI 仍会渲染（旧版 `RenderGuiOverlayEvent.Post` 方案依赖 hotbar，容易表现为“UI 没进游戏”）。
+`CustomHudOverlay` 通过 `RegisterGuiOverlaysEvent` 注册到经验条之后，并在同一个类里用 `RenderGuiOverlayEvent.Pre` 取消原版 HUD。这样即使快捷栏/经验条被隐藏，条状 UI 仍会渲染（旧版 `RenderGuiOverlayEvent.Post` 方案依赖 hotbar，容易表现为“UI 没进游戏”）。
 
-- `VanillaHudHider` 取消 `PLAYER_HEALTH`、`ARMOR_LEVEL`、`FOOD_LEVEL`、`MOUNT_HEALTH`，不再渲染红心、鸡腿、护甲和原版坐骑血条。
+- 同一个类取消 `PLAYER_HEALTH`、`ARMOR_LEVEL`、`FOOD_LEVEL`、`MOUNT_HEALTH`，不再渲染红心、金心、鸡腿、护甲图标和原版坐骑血条。
 - 条状 UI 位于快捷栏/经验条/氧气条上方，182px 宽居中。
 - 从下到上：饥饿条（6px）→ 生命条（8px，红条 + 居中 `当前 / 最大` 白字阴影）→ 护盾条（6px）→ 伤害吸收金条（6px，仅吸收量 > 0 时出现）。
 - 生命低于 25% 时，红色填充层用 `Math.sin` 做 0.55–1.0 的亮度脉冲。
 - 护盾为 0 时只画暗色底框，不画蓝色填充。
-- 饥饿条用黄色填充，饱和度用 35% alpha 的浅黄色叠加层表示。
+- 饥饿条用黄色填充，饱和度用 35% alpha 的浅黄色叠加层表示；伤害吸收用纯金色 `0xFFFFD700` 实心矩形画在护盾条上方。
 - 创造模式隐藏饥饿条；旁观者隐藏全部；骑马/坐骑时隐藏饥饿条，并把坐骑血量画在生命条位置（文字也显示坐骑血量）。
-- 快捷栏左右各显示装备数值：左侧 `ARMOR 护甲值`，右侧 `TOUGHNESS 韧性值`，文字基线对齐快捷栏中心；骑马和旁观者时隐藏。
-- 原版红心、金心、蓝心全部不再绘制：`VanillaHudHider` 取消 `PLAYER_HEALTH`/`ARMOR_LEVEL`/`FOOD_LEVEL`/`MOUNT_HEALTH`，旧版蓝心 HUD（`ShieldHudOverlay`）已从工程中删除。
+- 快捷栏左右各显示装备数值：左侧 `护甲: XX`（`center - 120` 处右对齐），右侧 `韧性: XX`（`center + 100` 处左对齐），文字基线对齐快捷栏中心；旁观者隐藏。
+- 原版红心、金心、蓝心全部不再绘制：`CustomHudOverlay` 取消 `PLAYER_HEALTH`/`ARMOR_LEVEL`/`FOOD_LEVEL`/`MOUNT_HEALTH`，旧版蓝心 HUD（`ShieldHudOverlay`）已从工程中删除。
 - 条贴图统一 256×16；底框缩放到 182×高度，填充层按比例裁剪源宽度再拉伸，支持任意比例。
 
 ## 纹理
@@ -201,7 +200,7 @@ raw
 | `textures/item/diamond_apple.png` | 16×16 | 钻石苹果物品图标 |
 
 - **不需要 `.png.mcmeta`。** `.mcmeta` 只用于动画纹理或纹理图集配置；这些是静态 GUI/效果图标。效果图标会由 `minecraft:mob_effects` 图集的 directory source 自动拼接，文件名与注册名一致即可（`shield_regeneration`、`shield_boost`）。
-- 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD、`blue_heart*.png` 与对应像素规格均已移除。
+- 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD、`blue_heart*.png` 与对应像素规格均已移除；`VanillaHudHider` 已合并回 `CustomHudOverlay`。
 - 铁苹果/钻石苹果由原版金苹果 16×16 轮廓换色而来；破碎图标在护盾恢复蓝心上叠加深蓝色裂纹。效果图标保持原版 18×18（16×16 会被图集放大发糊），物品图标为 16×16。
 - 想换风格直接改 `tools/textures/*.json`（像素网格 + 调色板），或替换同名 PNG（保持尺寸）。
 
