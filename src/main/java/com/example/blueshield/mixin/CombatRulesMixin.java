@@ -1,6 +1,7 @@
 package com.example.blueshield.mixin;
 
 import com.example.blueshield.config.BlueShieldConfig;
+import com.example.blueshield.damage.DamageSourceContext;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.DamageSource;

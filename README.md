@@ -56,8 +56,9 @@ BlueShield/
 │   │   └── BlueShieldConfig.java ForgeConfigSpec（护甲/韧性公式）
 │   ├── mixin/
 │   │   ├── CombatRulesMixin.java       独立护甲/韧性乘区
-│   │   ├── LivingEntityMixin.java      捕获 DamageSource 供过滤用
-│   │   └── DamageSourceContext.java    两个 Mixin 共享的 ThreadLocal
+│   │   └── LivingEntityMixin.java      捕获 DamageSource 供过滤用
+│   ├── damage/
+│   │   └── DamageSourceContext.java    两个 Mixin 共享的 ThreadLocal（必须在 mixin 包外）
 │   ├── client/
 │   │   ├── CustomHudOverlay.java 条状 HUD + 原版 HUD 取消（单类）
 │   │   ├── ClientShieldData.java 客户端缓存
@@ -80,6 +81,7 @@ BlueShield/
 └── tools/
     ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成物品/效果纹理规格
     ├── generate_bar_textures.py   生成 5 张 256×16 条状 HUD 贴图
+    ├── mixin_lint.py              对打好的 jar 做 Mixin 包/handler 静态检查（见下）
     └── textures/*.json            可编辑的像素规格（16×16 / 18×18）
 ```
 
@@ -89,10 +91,13 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.2.0.jar
+./gradlew build          # 产物：build/libs/blueshield-1.2.1.jar
+python3 tools/mixin_lint.py build/libs/blueshield-1.2.1.jar   # 发布前自检
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
+
+`mixin_lint.py` 只用 Python 标准库，检查的是**运行期才会炸**、编译期看不出来的问题（见下节“Mixin 编写约束”）。CI 在 `./gradlew build` 之后会自动跑这一步，出错直接让构建失败。
 
 第一次构建会下载 Forge userdev、Minecraft 资源和映射并反编译，需要数 GB 磁盘与较长时间。构建机磁盘不足时，可把 `GRADLE_USER_HOME` 指到大容量磁盘。
 
@@ -102,7 +107,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.2.0.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.2.1.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -139,6 +144,23 @@ export JAVA_HOME=/path/to/jdk-17
 - **每一个** `minecraft:diamond` 独立 10% 概率替换为 `blueshield:diamond_apple`。
 
 不是“整个堆叠/整个箱子判定一次”：一个 5 铁锭的堆叠会逐个判定，可能得到 0–5 个铁苹果，剩余铁锭保留；钻石同理。
+
+### 工作台合成
+
+两个物品同时提供有序合成配方（`data/blueshield/recipes/`）：
+
+```text
+铁苹果                      钻石苹果
+I I I                       D D D
+I A I     I = iron_ingot    D A D     D = diamond
+I I I     A = apple         D D D     A = apple
+```
+
+- `iron_apple.json`：8 × `minecraft:iron_ingot` + 1 × `minecraft:apple` → 1 × `blueshield:iron_apple`
+- `diamond_apple.json`：8 × `minecraft:diamond` + 1 × `minecraft:apple` → 1 × `blueshield:diamond_apple`
+
+配方文件放在 `src/main/resources/data/blueshield/recipes/`，会被 `processResources` 自动打进 jar，**不需要在代码里注册**。
+注意 1.20.1 的目录名是复数 `recipes/`（单数 `recipe/` 是 1.21 才改的）。
 
 ### TACZ 兼容
 
@@ -208,6 +230,20 @@ finalDamage         = damage * multiplier
 - 1.20.1 实际方法是 `getDamageAfterAbsorb(FFF)F`（没有 DamageSource）；代码只注入这个真实存在的方法。四参重载在 1.20.1 不存在，不创建永远匹配不到的空注入点。
 - `applyToAllDamageSources = false` 时，通过 `LivingEntityMixin` 捕获的 `DamageSource` 只放行有直接 `LivingEntity` 攻击者的伤害；环境伤害保持原版。
 - 两个 Mixin 都使用 `require = 0`，配置 `"required": false`；目标缺失或与其他 Mixin 冲突时不会崩溃，Mixin/模组日志会留下记录。无法取得 `DamageSource` 时会输出一次警告。
+
+### Mixin 编写约束（踩过的坑）
+
+`"required": false` + `injectors.defaultRequire = 0` 的代价是：写错时游戏能启动，但错误只出现在日志里，等到某个操作触发才崩。以下两条是硬性规则，`tools/mixin_lint.py` 会检查：
+
+1. **`blueshield.mixins.json` 的 `package` 声明的包（含所有子包）只能放列在 `mixins` 里的 mixin 类。**
+   辅助类必须放在包外（现在在 `damage/DamageSourceContext.java`）。放进去也能编译、也能打进 jar，但只要被引用就会抛
+   `IllegalClassLoadError: ... is in a defined mixin package ... and cannot be referenced directly`——这个异常在第一次伤害结算时才出现，直接把世界崩掉。
+2. **注入到“有返回值”的方法时，处理器最后参数必须是 `CallbackInfoReturnable`（`HEAD` 注入也一样），只有 `void` 方法才用 `CallbackInfo`。**
+   用错会让整个 mixin 类被拒绝（日志里的 `CallbackInfoReturnable is required!`），而 `require = 0` 让这个失败静默通过，结果是 `DamageSource` 从未被捕获。
+
+另外，`@Inject` 处理器的参数个数必须等于目标方法参数个数 + 1（回调参数）。
+
+以上规则都在 1.2.0 的崩溃 jar 上验证过：旧 jar 跑 lint 报 **4 个 error**（辅助类在 mixin 包里、两处直接引用、`CallbackInfo` 用错），修复后的 jar 报 **0 个**。只有 `ERROR` 会让脚本以非 0 退出并卡住 CI，`WARN` 只提示（例如目标方法只写了方法名、没有描述符，无法推断返回值；或者引用了 accessor mixin 这类允许的特例）。
 
 配置文件：`config/blueshield-common.toml`
 
