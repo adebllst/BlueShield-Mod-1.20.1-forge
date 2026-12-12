@@ -1,9 +1,15 @@
 package com.example.blueshield;
 
+import com.example.blueshield.compat.TaczCompat;
 import com.example.blueshield.effect.ModEffects;
+import com.example.blueshield.enchantment.ModEnchantments;
+import com.example.blueshield.item.ModItems;
+import com.example.blueshield.loot.ModLootModifiers;
 import com.example.blueshield.network.ModNetwork;
 import com.mojang.logging.LogUtils;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -26,14 +32,25 @@ public final class BlueShieldMod {
     public BlueShieldMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
-        // Mob effects are registry objects, so they are registered on the mod bus.
         ModEffects.MOB_EFFECTS.register(modEventBus);
+        ModEnchantments.ENCHANTMENTS.register(modEventBus);
+        ModItems.ITEMS.register(modEventBus);
+        ModLootModifiers.register(modEventBus);
 
+        modEventBus.addListener(ModItems::addCreative);
         modEventBus.addListener(this::onCommonSetup);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
-        // Network channels must be created after registration and before players join.
-        event.enqueueWork(ModNetwork::registerPackets);
+        event.enqueueWork(() -> {
+            // Network channels must be created after registration and before players join.
+            ModNetwork.registerPackets();
+
+            // TACZ is optional: the reflective listener is only registered when the mod is present.
+            if (ModList.get().isLoaded("tacz")) {
+                MinecraftForge.EVENT_BUS.register(TaczCompat.class);
+                LOGGER.info("TACZ detected: gun-hit enchantment compatibility enabled");
+            }
+        });
     }
 }

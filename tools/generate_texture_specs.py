@@ -56,6 +56,32 @@ EFFECT_COLORS = {
     (255, 129, 129, 255): "C2DAFF",
 }
 
+# 1.20.1 assets/minecraft/textures/item/golden_apple.png (16x16), recoloured.
+APPLE_COLORS = {
+    "iron_apple": {
+        (219, 162, 19, 255): "A9B2BF",
+        (117, 40, 2, 255): "343A44",
+        (236, 203, 69, 255): "D6DCE4",
+        (178, 100, 17, 255): "7C8694",
+        (234, 238, 87, 255): "EEF2F7",
+        (84, 18, 9, 255): "1B1F25",
+        (254, 255, 230, 255): "FFFFFF",
+        (84, 36, 9, 255): "262B33",
+        (246, 248, 146, 255): "E2E8EF",
+    },
+    "diamond_apple": {
+        (219, 162, 19, 255): "2DAAC8",
+        (117, 40, 2, 255): "083648",
+        (236, 203, 69, 255): "8CEBFA",
+        (178, 100, 17, 255): "1A7892",
+        (234, 238, 87, 255): "D2FAFF",
+        (84, 18, 9, 255): "041A24",
+        (254, 255, 230, 255): "FFFFFF",
+        (84, 36, 9, 255): "0A2834",
+        (246, 248, 146, 255): "B4F5FF",
+    },
+}
+
 
 def read_png(jar: zipfile.ZipFile, path: str) -> Image.Image:
     return Image.open(BytesIO(jar.read(path))).convert("RGBA")
@@ -74,7 +100,7 @@ def to_spec(image: Image.Image, mapping: dict[tuple[int, int, int, int], str], n
                 used.append(pixel)
 
     used.sort(key=lambda color: mapping[color])
-    symbols = {color: "abcdefgh"[i] for i, color in enumerate(used)}
+    symbols = {color: "abcdefghijklmnop"[i] for i, color in enumerate(used)}
 
     palette: dict[str, str | None] = {".": None}
     for color in used:
@@ -112,6 +138,14 @@ def main() -> None:
         for name, source in EFFECT_SOURCES.items():
             image = read_png(jar, f"assets/minecraft/textures/mob_effect/{source}.png")
             spec = to_spec(image, EFFECT_COLORS, name)
+            (out_dir / f"{name}.json").write_text(
+                json.dumps(spec, indent=2) + "\n", encoding="utf-8"
+            )
+            print(f"wrote {out_dir / (name + '.json')} ({len(spec['rows'])}x{len(spec['rows'][0])})")
+
+        apple = read_png(jar, "assets/minecraft/textures/item/golden_apple.png")
+        for name, mapping in APPLE_COLORS.items():
+            spec = to_spec(apple, mapping, name)
             (out_dir / f"{name}.json").write_text(
                 json.dumps(spec, indent=2) + "\n", encoding="utf-8"
             )

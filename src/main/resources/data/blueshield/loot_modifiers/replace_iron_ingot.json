@@ -1,0 +1,7 @@
+{
+  "type": "blueshield:replace_item",
+  "conditions": [],
+  "target": "minecraft:iron_ingot",
+  "replacement": "blueshield:iron_apple",
+  "chance": 0.1
+}

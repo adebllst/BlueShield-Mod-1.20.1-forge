@@ -1,5 +1,12 @@
 {
   "effect.blueshield.shield_regeneration": "护盾恢复",
   "effect.blueshield.shield_boost": "护盾提升",
+  "effect.blueshield.fracture": "破碎",
+  "enchantment.blueshield.shield_breaker": "破盾",
+  "enchantment.blueshield.fracture": "破碎",
+  "enchantment.blueshield.shield": "护盾",
+  "enchantment.blueshield.fast_regen": "快速修复",
+  "item.blueshield.iron_apple": "铁苹果",
+  "item.blueshield.diamond_apple": "钻石苹果",
   "blueshield.hud.shield": "护盾：%s / %s"
 }

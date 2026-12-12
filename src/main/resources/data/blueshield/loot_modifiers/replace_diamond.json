@@ -1,0 +1,7 @@
+{
+  "type": "blueshield:replace_item",
+  "conditions": [],
+  "target": "minecraft:diamond",
+  "replacement": "blueshield:diamond_apple",
+  "chance": 0.1
+}

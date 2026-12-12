@@ -1,15 +1,26 @@
 package com.example.blueshield.shield;
 
 import com.example.blueshield.effect.ModEffects;
+import com.example.blueshield.enchantment.ModEnchantments;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 /**
  * Per-player shield state plus the (always live) capacity formula.
  *
- * <p>Capacity is not stored: it is recomputed from the player's current attributes and effects so
- * that equipment changes are reflected immediately.</p>
+ * <p>Capacity is not stored: it is recomputed from the player's current attributes, armor/hand
+ * enchantments, active Shield Boost sources and the Fracture debuff.</p>
+ *
+ * <p>Shield Boost sources are kept separately from the vanilla effect so that several sources can
+ * run on independent timers: eating an Iron Apple and a Diamond Apple adds two entries, and when
+ * one expires only its own levels are removed.</p>
  *
  * <p>This object is only ever touched from the logical server thread. The client keeps a separate
  * read-only copy in {@link com.example.blueshield.client.ClientShieldData}.</p>
@@ -19,14 +30,23 @@ public final class ShieldData {
     /** Ticks without damage before the shield refills completely (10 seconds). */
     public static final int REGEN_DELAY_TICKS = 200;
 
+    /** Fast Regen can never take the delay below this many ticks (3 seconds). */
+    public static final int MIN_REGEN_DELAY_TICKS = 60;
+
     /** Extra shield capacity per level of Shield Boost. */
     public static final float SHIELD_PER_BOOST_LEVEL = 4.0F;
+
+    /** Maximum number of Fracture points (each point removes 1 maximum shield). */
+    public static final int MAX_FRACTURE_POINTS = 20;
 
     /** NBT key used to persist the current shield across logout/login. */
     public static final String NBT_SHIELD = "blueshield:shield";
 
     private float shield;
     private long lastDamageGameTime;
+
+    // Independent Shield Boost sources; the vanilla effect is only a visual timer.
+    private final List<BoostSource> boostSources = new ArrayList<>();
 
     // Last values sent to the owning client; NaN forces the next sync.
     private float lastSyncedShield = Float.NaN;
@@ -38,19 +58,132 @@ public final class ShieldData {
     }
 
     /**
-     * {@code armor + 2 * armor toughness + 4 * shield boost level}.
-     *
-     * <p>Armor and toughness are read as attribute values, which include attribute modifiers from
-     * equipment, potions and other mods.</p>
+     * {@code armor + 2 * toughness + Shield enchantment levels + 4 * active boost levels - fracture}.
      */
     public static float computeMax(Player player) {
         double armor = player.getAttributeValue(Attributes.ARMOR);
         double toughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        MobEffectInstance boost = player.getEffect(ModEffects.SHIELD_BOOST.get());
-        int boostLevel = boost == null ? 0 : boost.getAmplifier() + 1;
+        int shieldEnchant = shieldEnchantLevel(player);
 
-        double max = armor + 2.0D * toughness + boostLevel * SHIELD_PER_BOOST_LEVEL;
+        long now = player.level().getGameTime();
+        int boostLevel = activeBoostLevel(player, now);
+        int fracture = fracturePoints(player);
+
+        double max = armor + 2.0D * toughness + shieldEnchant
+                + boostLevel * SHIELD_PER_BOOST_LEVEL - fracture;
         return (float) Math.max(0.0D, max);
+    }
+
+    /** Sum of Shield enchantment levels on all armor slots and both hands. */
+    private static int shieldEnchantLevel(Player player) {
+        int total = 0;
+        for (ItemStack stack : player.getArmorSlots()) {
+            total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), stack);
+        }
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), player.getMainHandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), player.getOffhandItem());
+        return total;
+    }
+
+    /** Sum of Fast Regen levels on all armor slots and both hands. */
+    private static int fastRegenLevel(Player player) {
+        int total = 0;
+        for (ItemStack stack : player.getArmorSlots()) {
+            total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), stack);
+        }
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), player.getMainHandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), player.getOffhandItem());
+        return total;
+    }
+
+    /**
+     * Current boost levels. Custom food sources are summed; the vanilla effect contributes its own
+     * level as well, taking the larger of the two so the effect never double-counts a food source.
+     */
+    private static int activeBoostLevel(Player player, long now) {
+        ShieldData data = ShieldManager.peek(player);
+        int sourceLevel = 0;
+        if (data != null) {
+            data.pruneBoostSources(now);
+            for (BoostSource source : data.boostSources) {
+                sourceLevel += source.level;
+            }
+        }
+
+        MobEffectInstance effect = player.getEffect(ModEffects.SHIELD_BOOST.get());
+        int effectLevel = effect == null ? 0 : effect.getAmplifier() + 1;
+        return Math.max(sourceLevel, effectLevel);
+    }
+
+    /** Fracture points: 1..20, each point removes 1 maximum shield. */
+    private static int fracturePoints(Player player) {
+        MobEffectInstance fracture = player.getEffect(ModEffects.FRACTURE.get());
+        if (fracture == null) {
+            return 0;
+        }
+        return Math.min(MAX_FRACTURE_POINTS, fracture.getAmplifier() + 1);
+    }
+
+    /** Out-of-combat delay after Fast Regen, floored at {@link #MIN_REGEN_DELAY_TICKS}. */
+    public int getRegenDelayTicks(Player player) {
+        int levels = fastRegenLevel(player);
+        return Math.max(MIN_REGEN_DELAY_TICKS, REGEN_DELAY_TICKS - levels * 20);
+    }
+
+    public void addBoostSource(long now, int level, int durationTicks) {
+        if (level <= 0 || durationTicks <= 0) {
+            return;
+        }
+        pruneBoostSources(now);
+        boostSources.add(new BoostSource(level, now + durationTicks));
+    }
+
+    public void pruneBoostSources(long now) {
+        Iterator<BoostSource> iterator = boostSources.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().expiresAt <= now) {
+                iterator.remove();
+            }
+        }
+    }
+
+    public int getHighestBoostLevel(long now) {
+        pruneBoostSources(now);
+        int highest = 0;
+        for (BoostSource source : boostSources) {
+            highest = Math.max(highest, source.level);
+        }
+        return highest;
+    }
+
+    public long getMaxBoostRemaining(long now) {
+        pruneBoostSources(now);
+        long remaining = 0L;
+        for (BoostSource source : boostSources) {
+            remaining = Math.max(remaining, source.expiresAt - now);
+        }
+        return remaining;
+    }
+
+    /** Remaining time of the highest-level source (ties use the longest remaining). */
+    public long getHighestBoostRemaining(long now) {
+        pruneBoostSources(now);
+        int highest = 0;
+        long remaining = 0L;
+        for (BoostSource source : boostSources) {
+            long left = source.expiresAt - now;
+            if (source.level > highest) {
+                highest = source.level;
+                remaining = left;
+            } else if (source.level == highest) {
+                remaining = Math.max(remaining, left);
+            }
+        }
+        return remaining;
+    }
+
+    public void clearBoostSources() {
+        boostSources.clear();
     }
 
     public float getShield() {
@@ -84,5 +217,8 @@ public final class ShieldData {
     public void invalidateSync() {
         this.lastSyncedShield = Float.NaN;
         this.lastSyncedMax = Float.NaN;
+    }
+
+    private record BoostSource(int level, long expiresAt) {
     }
 }

@@ -1,11 +1,13 @@
 package com.example.blueshield.shield;
 
 import com.example.blueshield.BlueShieldMod;
+import com.example.blueshield.enchantment.WeaponEnchantHandler;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -54,6 +56,10 @@ public final class ShieldEventHandler {
             return;
         }
 
+        // Shield Breaker / Fracture are applied before the shield absorbs the hit, so the extra
+        // shield loss counts against this same attack.
+        applyWeaponEnchantments(source, player);
+
         float resistance = resistanceFactor(player, source);
         float effectiveDamage = rawDamage * (1.0F - resistance);
         if (effectiveDamage <= 0.0F) {
@@ -80,6 +86,22 @@ public final class ShieldEventHandler {
         }
 
         ShieldManager.syncIfChanged(player, data);
+    }
+
+    private static void applyWeaponEnchantments(DamageSource source, ServerPlayer target) {
+        if (source.is(DamageTypeTags.IS_PROJECTILE)) {
+            if (source.getDirectEntity() instanceof AbstractArrow arrow
+                    && arrow.getOwner() instanceof ServerPlayer shooter) {
+                WeaponEnchantHandler.apply(shooter, target,
+                        WeaponEnchantHandler.projectileWeapons(shooter));
+            }
+            // TACZ bullets are handled by TaczCompat's gun event.
+            return;
+        }
+
+        if (source.getEntity() instanceof ServerPlayer attacker) {
+            WeaponEnchantHandler.apply(attacker, target, attacker.getMainHandItem());
+        }
     }
 
     @SubscribeEvent

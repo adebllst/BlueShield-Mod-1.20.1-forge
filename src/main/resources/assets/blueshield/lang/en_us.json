@@ -1,5 +1,12 @@
 {
   "effect.blueshield.shield_regeneration": "Shield Regeneration",
   "effect.blueshield.shield_boost": "Shield Boost",
+  "effect.blueshield.fracture": "Fracture",
+  "enchantment.blueshield.shield_breaker": "Shield Breaker",
+  "enchantment.blueshield.fracture": "Fracture",
+  "enchantment.blueshield.shield": "Shield",
+  "enchantment.blueshield.fast_regen": "Fast Regen",
+  "item.blueshield.iron_apple": "Iron Apple",
+  "item.blueshield.diamond_apple": "Diamond Apple",
   "blueshield.hud.shield": "Shield: %s / %s"
 }

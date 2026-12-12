@@ -1,9 +1,12 @@
 package com.example.blueshield.shield;
 
+import com.example.blueshield.effect.ModEffects;
 import com.example.blueshield.network.ModNetwork;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,9 +16,9 @@ import java.util.UUID;
  * Server-side owner of all live shield values.
  *
  * <p>A {@link HashMap} keyed by player UUID is used instead of a capability because the value is
- * pure session state: it is written to the player's Forge persistent data on logout and read back
- * on login, and it is reset on respawn. This keeps the implementation small and avoids capability
- * clone/revive edge cases while still surviving relogs and dimension changes.</p>
+ * session state: it is written to the player's Forge persistent data on logout and read back on
+ * login, and reset on respawn. Shield Boost sources are session-only; their visual effect carries
+ * the remaining timer through a relog.</p>
  */
 public final class ShieldManager {
 
@@ -46,28 +49,66 @@ public final class ShieldManager {
         return created;
     }
 
+    /** Read-only lookup used by the capacity formula without creating a new entry. */
+    public static ShieldData peek(Player player) {
+        return SHIELDS.get(player.getUUID());
+    }
+
     /**
-     * Runs once per player tick: clamps to the live maximum, applies the 10-second full refill and
-     * pushes any change to the client.
+     * Runs once per player tick: syncs the Shield Boost display, clamps to the live maximum,
+     * applies the (Fast Regen-adjusted) out-of-combat refill and pushes changes to the client.
      */
     public static void tick(ServerPlayer player) {
         ShieldData data = getOrCreate(player);
-        float maxShield = ShieldData.computeMax(player);
+        long now = player.serverLevel().getGameTime();
 
+        syncBoostDisplay(player, data, now);
+
+        float maxShield = ShieldData.computeMax(player);
         if (data.getShield() > maxShield) {
-            // Equipment was removed (or an effect expired): never keep more than the new maximum.
+            // Equipment was removed, Fracture worsened, or a boost expired: never exceed the cap.
             data.setShield(maxShield);
         } else if (data.getShield() < maxShield
-                && player.serverLevel().getGameTime() - data.getLastDamageGameTime() >= ShieldData.REGEN_DELAY_TICKS) {
+                && now - data.getLastDamageGameTime() >= data.getRegenDelayTicks(player)) {
             data.setShield(maxShield);
         }
 
         syncIfChanged(player, data, maxShield);
     }
 
-    /** Full shield after respawn, also clearing the out-of-combat timer. */
+    /** Adds one independently timed Shield Boost source and refreshes the visual effect. */
+    public static void addBoostSource(ServerPlayer player, int level, int durationTicks) {
+        if (level <= 0 || durationTicks <= 0) {
+            return;
+        }
+
+        ShieldData data = getOrCreate(player);
+        long now = player.serverLevel().getGameTime();
+        data.addBoostSource(now, level, durationTicks);
+
+        // The effect is a visual timer; the source list above is the source of truth for capacity.
+        player.addEffect(new MobEffectInstance(ModEffects.SHIELD_BOOST.get(), durationTicks, level - 1,
+                false, true, true));
+        syncIfChanged(player, data);
+    }
+
+    /** Clamps the current shield to the live maximum and syncs (used after Fracture hits). */
+    public static void clampAndSync(ServerPlayer player) {
+        ShieldData data = getOrCreate(player);
+        float maxShield = ShieldData.computeMax(player);
+        if (data.getShield() > maxShield) {
+            data.setShield(maxShield);
+        }
+        syncIfChanged(player, data, maxShield);
+    }
+
+    /** Full shield after respawn, also clearing temporary sources and the out-of-combat timer. */
     public static void reset(ServerPlayer player) {
         ShieldData data = getOrCreate(player);
+        data.clearBoostSources();
+        player.removeEffect(ModEffects.SHIELD_BOOST.get());
+        player.removeEffect(ModEffects.FRACTURE.get());
+
         float maxShield = ShieldData.computeMax(player);
         data.setShield(maxShield);
         data.setLastDamageGameTime(player.serverLevel().getGameTime());
@@ -101,6 +142,29 @@ public final class ShieldManager {
         ShieldData data = getOrCreate(player);
         data.invalidateSync();
         syncIfChanged(player, data);
+    }
+
+    /**
+     * Keeps the cosmetic Shield Boost effect showing the highest active source. A lower food source
+     * can outlive a higher one, so the effect may need to be re-applied at the lower level.
+     */
+    private static void syncBoostDisplay(ServerPlayer player, ShieldData data, long now) {
+        int highest = data.getHighestBoostLevel(now);
+        if (highest <= 0) {
+            return;
+        }
+
+        MobEffectInstance current = player.getEffect(ModEffects.SHIELD_BOOST.get());
+        if (current != null && current.getAmplifier() + 1 >= highest) {
+            return;
+        }
+
+        long remaining = data.getHighestBoostRemaining(now);
+        if (remaining <= 0L) {
+            return;
+        }
+        player.addEffect(new MobEffectInstance(ModEffects.SHIELD_BOOST.get(),
+                (int) Math.min(Integer.MAX_VALUE, remaining), highest - 1, false, true, true));
     }
 
     private static void persist(ServerPlayer player, ShieldData data) {
