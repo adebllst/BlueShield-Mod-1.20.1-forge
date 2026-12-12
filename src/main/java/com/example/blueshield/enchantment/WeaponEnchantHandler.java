@@ -63,11 +63,11 @@ public final class WeaponEnchantHandler {
         }
 
         if (fracture > 0) {
-            MobEffectInstance current = target.getEffect(ModEffects.FRACTURE.get());
-            int points = current == null ? 0 : Math.min(ShieldData.MAX_FRACTURE_POINTS,
-                    current.getAmplifier() + 1);
-            int newPoints = Math.min(ShieldData.MAX_FRACTURE_POINTS, points + fracture);
-            target.addEffect(new MobEffectInstance(ModEffects.FRACTURE.get(), 1200, newPoints - 1,
+            // No cap on the actual points; the effect amplifier is clamped only because the
+            // vanilla effect packet serializes it as a signed byte.
+            data.addFracturePoints(fracture);
+            int displayAmplifier = Math.min(127, data.getFracturePoints() - 1);
+            target.addEffect(new MobEffectInstance(ModEffects.FRACTURE.get(), 1200, displayAmplifier,
                     false, true, true));
         }
 

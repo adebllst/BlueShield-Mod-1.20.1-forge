@@ -36,14 +36,15 @@ public final class ShieldData {
     /** Extra shield capacity per level of Shield Boost. */
     public static final float SHIELD_PER_BOOST_LEVEL = 4.0F;
 
-    /** Maximum number of Fracture points (each point removes 1 maximum shield). */
-    public static final int MAX_FRACTURE_POINTS = 20;
-
-    /** NBT key used to persist the current shield across logout/login. */
+    /** NBT keys used to persist the current shield and Fracture points across logout/login. */
     public static final String NBT_SHIELD = "blueshield:shield";
+    public static final String NBT_FRACTURE = "blueshield:fracture";
 
     private float shield;
     private long lastDamageGameTime;
+
+    // Fracture points are intentionally uncapped; the visual effect amplifier is clamped separately.
+    private int fracturePoints;
 
     // Independent Shield Boost sources; the vanilla effect is only a visual timer.
     private final List<BoostSource> boostSources = new ArrayList<>();
@@ -115,13 +116,34 @@ public final class ShieldData {
         return Math.max(sourceLevel, effectLevel);
     }
 
-    /** Fracture points: 1..20, each point removes 1 maximum shield. */
+    /** Active Fracture points; each point removes 1 maximum shield. No upper cap. */
     private static int fracturePoints(Player player) {
-        MobEffectInstance fracture = player.getEffect(ModEffects.FRACTURE.get());
-        if (fracture == null) {
-            return 0;
+        ShieldData data = ShieldManager.peek(player);
+        if (data != null && data.fracturePoints > 0) {
+            return data.fracturePoints;
         }
-        return Math.min(MAX_FRACTURE_POINTS, fracture.getAmplifier() + 1);
+
+        MobEffectInstance fracture = player.getEffect(ModEffects.FRACTURE.get());
+        return fracture == null ? 0 : fracture.getAmplifier() + 1;
+    }
+
+    public int getFracturePoints() {
+        return fracturePoints;
+    }
+
+    public void addFracturePoints(int points) {
+        if (points <= 0) {
+            return;
+        }
+        this.fracturePoints = (int) Math.min(Integer.MAX_VALUE, (long) this.fracturePoints + points);
+    }
+
+    public void setFracturePoints(int points) {
+        this.fracturePoints = Math.max(0, points);
+    }
+
+    public void clearFracturePoints() {
+        this.fracturePoints = 0;
     }
 
     /** Out-of-combat delay after Fast Regen, floored at {@link #MIN_REGEN_DELAY_TICKS}. */

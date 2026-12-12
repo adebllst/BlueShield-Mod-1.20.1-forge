@@ -45,6 +45,9 @@ public final class ShieldManager {
         }
 
         ShieldData created = new ShieldData(initial, player.serverLevel().getGameTime());
+        if (persisted.contains(ShieldData.NBT_FRACTURE)) {
+            created.setFracturePoints(persisted.getInt(ShieldData.NBT_FRACTURE));
+        }
         SHIELDS.put(player.getUUID(), created);
         return created;
     }
@@ -61,6 +64,11 @@ public final class ShieldManager {
     public static void tick(ServerPlayer player) {
         ShieldData data = getOrCreate(player);
         long now = player.serverLevel().getGameTime();
+
+        // Milk / expiry removes the visual debuff; drop the uncapped points with it.
+        if (data.getFracturePoints() > 0 && player.getEffect(ModEffects.FRACTURE.get()) == null) {
+            data.clearFracturePoints();
+        }
 
         syncBoostDisplay(player, data, now);
 
@@ -106,6 +114,7 @@ public final class ShieldManager {
     public static void reset(ServerPlayer player) {
         ShieldData data = getOrCreate(player);
         data.clearBoostSources();
+        data.clearFracturePoints();
         player.removeEffect(ModEffects.SHIELD_BOOST.get());
         player.removeEffect(ModEffects.FRACTURE.get());
 
@@ -169,5 +178,6 @@ public final class ShieldManager {
 
     private static void persist(ServerPlayer player, ShieldData data) {
         player.getPersistentData().putFloat(ShieldData.NBT_SHIELD, data.getShield());
+        player.getPersistentData().putInt(ShieldData.NBT_FRACTURE, data.getFracturePoints());
     }
 }
