@@ -148,11 +148,11 @@ public final class CustomHudOverlay {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         drawHealth(graphics, minecraft.font, left, healthY, health, maxHealth, healthRatio);
-        drawShield(graphics, left, shieldY);
-        drawAbsorption(graphics, player, left, absorptionY);
+        drawShield(graphics, minecraft.font, left, shieldY);
+        drawAbsorption(graphics, minecraft.font, player, left, absorptionY);
 
         if (!creative && !mounted) {
-            drawHunger(graphics, player, left, hungerY);
+            drawHunger(graphics, minecraft.font, player, left, hungerY);
         }
 
         drawGearStats(graphics, minecraft.font, player, screenWidth, screenHeight);
@@ -182,14 +182,18 @@ public final class CustomHudOverlay {
         graphics.drawString(font, text, left + (WIDTH - textWidth) / 2, y, 0xFFFFFF, true);
     }
 
-    private static void drawShield(GuiGraphics graphics, int left, int y) {
+    private static void drawShield(GuiGraphics graphics, Font font, int left, int y) {
         blit(graphics, BAR_BG, left, y, WIDTH, SMALL_HEIGHT);
 
         float maxShield = ClientShieldData.getMax();
         float shield = ClientShieldData.getShield();
-        if (maxShield > 0.0F && shield > 0.0F) {
-            blitFill(graphics, BAR_BLUE, left + 1, y + 1, WIDTH - 2, SMALL_HEIGHT - 2,
-                    clamp(shield / maxShield));
+        if (maxShield > 0.0F) {
+            if (shield > 0.0F) {
+                blitFill(graphics, BAR_BLUE, left + 1, y + 1, WIDTH - 2, SMALL_HEIGHT - 2,
+                        clamp(shield / maxShield));
+            }
+            drawBarText(graphics, font, Math.round(shield) + " / " + Math.round(maxShield),
+                    left + WIDTH / 2, y - 1);
         }
     }
 
@@ -198,7 +202,7 @@ public final class CustomHudOverlay {
      * is a solid pure-gold rectangle (0xFFFFD700), so it is visible even if the optional
      * bar_gold.png texture is absent.
      */
-    private static void drawAbsorption(GuiGraphics graphics, Player player, int left, int y) {
+    private static void drawAbsorption(GuiGraphics graphics, Font font, Player player, int left, int y) {
         float absorption = player.getAbsorptionAmount();
         if (absorption <= 0.0F) {
             return;
@@ -214,6 +218,9 @@ public final class CustomHudOverlay {
 
         int fillWidth = Math.max(1, Math.round((WIDTH - 2) * ratio));
         graphics.fill(left + 1, y + 1, left + 1 + fillWidth, y + SMALL_HEIGHT - 1, ABSORPTION_GOLD);
+
+        drawBarText(graphics, font, Math.round(absorption) + " / " + Math.round(maxAbsorption),
+                left + WIDTH / 2, y - 1);
     }
 
     /**
@@ -225,15 +232,16 @@ public final class CustomHudOverlay {
     private static void drawGearStats(GuiGraphics graphics, Font font, Player player,
                                       int screenWidth, int screenHeight) {
         int center = screenWidth / 2;
-        int y = screenHeight - 15;
+        int y = screenHeight - STACK_BOTTOM_OFFSET + SMALL_HEIGHT - 8;
 
         int armorValue = player.getArmorValue();
         String armorText = "护甲: " + armorValue;
         int armorWidth = font.width(armorText);
-        int armorX = center - 120 - armorWidth;
+        int armorX = center - 120 - armorWidth / 2;
         if (armorX < 2) {
             armorX = 2;
         }
+        graphics.fill(armorX - 2, y - 1, armorX + armorWidth + 2, y + 9, 0x66000000);
         graphics.drawString(font, armorText, armorX, y, 0xFFFFFF, true);
 
         AttributeInstance toughnessAttribute = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
@@ -241,13 +249,14 @@ public final class CustomHudOverlay {
         String toughnessText = "韧性: " + Math.round(toughnessValue);
         int toughnessWidth = font.width(toughnessText);
         int toughnessX = center + 100;
-        if (toughnessX + toughnessWidth > screenWidth - 2) {
-            toughnessX = screenWidth - 2 - toughnessWidth;
+        if (toughnessX + toughnessWidth > screenWidth - 4) {
+            toughnessX = screenWidth - 4 - toughnessWidth;
         }
+        graphics.fill(toughnessX - 2, y - 1, toughnessX + toughnessWidth + 2, y + 9, 0x66000000);
         graphics.drawString(font, toughnessText, toughnessX, y, 0xFFFFFF, true);
     }
 
-    private static void drawHunger(GuiGraphics graphics, Player player, int left, int y) {
+    private static void drawHunger(GuiGraphics graphics, Font font, Player player, int left, int y) {
         blit(graphics, BAR_BG, left, y, WIDTH, SMALL_HEIGHT);
 
         FoodData food = player.getFoodData();
@@ -262,6 +271,14 @@ public final class CustomHudOverlay {
             blitFill(graphics, BAR_YELLOW, left + 1, y + 1, WIDTH - 2, SMALL_HEIGHT - 2, saturationRatio);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
+
+        drawBarText(graphics, font, food.getFoodLevel() + " / 20", left + WIDTH / 2, y - 1);
+    }
+
+    private static void drawBarText(GuiGraphics graphics, Font font, String text,
+                                    int centerX, int y) {
+        int width = font.width(text);
+        graphics.drawString(font, text, centerX - width / 2, y, 0xFFFFFF, true);
     }
 
     /** Draws the full 256x16 texture scaled into the destination rectangle. */

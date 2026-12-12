@@ -82,7 +82,7 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.1.3.jar
+./gradlew build          # 产物：build/libs/blueshield-1.1.4.jar
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -95,7 +95,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.3.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.4.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -178,9 +178,9 @@ raw
 - 从下到上：饥饿条（6px）→ 生命条（8px，红条 + 居中 `当前 / 最大` 白字阴影）→ 护盾条（6px）→ 伤害吸收金条（6px，仅吸收量 > 0 时出现）。
 - 生命低于 25% 时，红色填充层用 `Math.sin` 做 0.55–1.0 的亮度脉冲。
 - 护盾为 0 时只画暗色底框，不画蓝色填充。
-- 饥饿条用黄色填充，饱和度用 35% alpha 的浅黄色叠加层表示；伤害吸收用纯金色 `0xFFFFD700` 实心矩形画在护盾条上方。
+- 四条横条都带居中数值：生命 `当前/最大`、护盾 `当前/最大`、饥饿 `当前/20`、吸收 `当前/最大`；伤害吸收用纯金色 `0xFFFFD700` 实心矩形画在护盾条上方。
 - 创造模式隐藏饥饿条；旁观者隐藏全部；骑马/坐骑时隐藏饥饿条，并把坐骑血量画在生命条位置（文字也显示坐骑血量）。
-- 快捷栏左右各显示装备数值：左侧 `护甲: XX`（`center - 120` 处右对齐），右侧 `韧性: XX`（`center + 100` 处左对齐），文字基线对齐快捷栏中心；旁观者隐藏。
+- 快捷栏左右各显示装备数值：左侧 `护甲: XX`（以 `center - 120` 为中心），右侧 `韧性: XX`（从 `center + 100` 开始），文字底边与饥饿条底边对齐，避开快捷栏和副手槽；旁观者隐藏。
 - 原版红心、金心、蓝心全部不再绘制：`CustomHudOverlay` 取消 `PLAYER_HEALTH`/`ARMOR_LEVEL`/`FOOD_LEVEL`/`MOUNT_HEALTH`，旧版蓝心 HUD（`ShieldHudOverlay`）已从工程中删除。
 - 条贴图统一 256×16；底框缩放到 182×高度，填充层按比例裁剪源宽度再拉伸，支持任意比例。
 
