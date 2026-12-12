@@ -1,7 +1,12 @@
 # Texture sources
 
-`tools/textures/*.json` are editable pixel grids for the five textures. They are the source of
-truth; the PNGs under `src/main/resources/assets/blueshield/textures/` were rendered from them.
+Two texture pipelines live here:
+
+- **HUD bars:** `generate_bar_textures.py` draws the five 256×16 bar textures directly
+  (`bar_bg/red/blue/yellow/gold.png`). They are not grid specs.
+- **Items / effects:** `tools/textures/*.json` are editable pixel grids rendered with the
+  `deterministic-pixel-art` skill. The blue-heart grids are legacy (the old heart HUD was replaced
+  by the bar HUD and those PNGs are no longer shipped), kept only as edit history.
 
 Render one spec with the DSH `deterministic-pixel-art` skill:
 
@@ -15,11 +20,12 @@ python3 -B <skill>/scripts/pixel_art.py render \
 
 | Spec | Output | Size |
 | --- | --- | --- |
-| `blue_heart.json` | `textures/gui/blue_heart.png` | 9×9 |
-| `blue_heart_half.json` | `textures/gui/blue_heart_half.png` | 9×9 |
-| `blue_heart_background.json` | `textures/gui/blue_heart_background.png` | 9×9 |
 | `shield_regeneration.json` | `textures/mob_effect/shield_regeneration.png` | 18×18 |
 | `shield_boost.json` | `textures/mob_effect/shield_boost.png` | 18×18 |
+| `fracture.json` | `textures/mob_effect/fracture.png` | 18×18 |
+| `iron_apple.json` | `textures/item/iron_apple.png` | 16×16 |
+| `diamond_apple.json` | `textures/item/diamond_apple.png` | 16×16 |
+| `blue_heart*.json` | legacy, not shipped | 9×9 |
 
 ## Palette
 

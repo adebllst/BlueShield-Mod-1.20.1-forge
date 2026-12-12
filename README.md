@@ -1,12 +1,12 @@
 # 蓝心护盾（Blue Shield）
 
-Minecraft **1.20.1** / Forge **47.2.0+** / Java **17** 的护盾模组：在生命值之前额外吸收伤害，用一排蓝心显示在 HUD 上。
+Minecraft **1.20.1** / Forge **47.2.0+** / Java **17** 的护盾模组：在生命值之前额外吸收伤害，用底部条状 HUD 显示生命、护盾、饥饿与伤害吸收。
 
 ```
 shieldMax = 护甲值 + 2 × 盔甲韧性 + 护盾附魔等级 + 4 × 护盾提升等级 - 破碎点数
 ```
 
-![蓝心与效果图标预览](docs/preview.png)
+![条状 HUD 贴图预览](docs/hud-bars-preview.png)
 
 ![新增物品与效果图标](docs/features-preview.png)
 
@@ -53,7 +53,7 @@ BlueShield/
 │   ├── compat/
 │   │   └── TaczCompat.java      反射监听 TACZ 枪械事件
 │   ├── client/
-│   │   ├── ShieldHudOverlay.java 蓝心 HUD（RegisterGuiOverlaysEvent）
+│   │   ├── CustomHudOverlay.java 条状 HUD（RenderGuiOverlayEvent）
 │   │   ├── ClientShieldData.java 客户端缓存
 │   │   └── ClientEvents.java     退出世界时清缓存
 │   └── network/
@@ -63,15 +63,16 @@ BlueShield/
 │   ├── META-INF/mods.toml
 │   ├── pack.mcmeta
 │   ├── assets/blueshield/lang/{en_us,zh_cn}.json
-│   ├── assets/blueshield/textures/gui/blue_heart{,_half,_background}.png
+│   ├── assets/blueshield/textures/gui/bar_{bg,red,blue,yellow,gold}.png
 │   ├── assets/blueshield/textures/item/{iron_apple,diamond_apple}.png
 │   ├── assets/blueshield/textures/mob_effect/{fracture,shield_boost,shield_regeneration}.png
 │   ├── assets/blueshield/models/item/{iron_apple,diamond_apple}.json
 │   └── data/{forge,blueshield}/loot_modifiers/*.json
-├── docs/preview.png             蓝心与效果图标的放大预览（示意）
+├── docs/hud-bars-preview.png    条状 HUD 贴图预览
 ├── docs/features-preview.png    新增物品/破碎/护盾图标预览
 └── tools/
-    ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成纹理规格
+    ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成物品/效果纹理规格
+    ├── generate_bar_textures.py   生成 5 张 256×16 条状 HUD 贴图
     └── textures/*.json            可编辑的像素规格（9×9 / 16×16 / 18×18）
 ```
 
@@ -81,7 +82,7 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.1.1.jar
+./gradlew build          # 产物：build/libs/blueshield-1.1.2.jar
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -94,7 +95,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.1.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.1.2.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -168,29 +169,28 @@ raw
 - `ShieldSyncPacket(shield, max)` 只在数值变化时发送；登录、重生后强制发一次。
 - 客户端只缓存数值，HUD 不参与任何逻辑判定。
 
-### HUD
+### 条状 HUD
 
-蓝心注册在 `player_health` 之后（`RegisterGuiOverlaysEvent.registerAbove`），并利用 `ForgeGui.leftHeight` 让护甲条自动上移一行：
+`CustomHudOverlay` 用 `RenderGuiOverlayEvent` 完全替代原版生存 HUD：
 
-```java
-int top = screenHeight - gui.leftHeight;   // 紧贴生命条上方的空行
-... 绘制 9×9 心形 ...
-gui.leftHeight += rows * rowHeight + (rowHeight != 10 ? 10 - rowHeight : 0);
-```
-
-- 每颗心 2 点护盾，奇数时最后一颗画半心；空位画背景空心。
-- 每行 10 颗，超过一行时向上换行，并按原版规则压缩行距（3 行时行距 9px，更多行开始重叠）。
-- `max <= 0`（没有护甲）时不绘制，也不占位。
-
-> 与原始需求的差异：需求写的是 `RenderGuiOverlayEvent.Post`。在 1.20.1 中该事件仍可用，但 `Post` 阶段无法为护甲条预留空间，直接把心画在生命条上方会盖住护甲条。Forge 1.20.1 推荐用 `RegisterGuiOverlaysEvent` 注册有序 overlay，因此这里采用了后者；两种方案都在 Forge 的 HUD 体系内，行为差异已在此说明。
+- `Pre` 阶段取消 `PLAYER_HEALTH`、`ARMOR_LEVEL`、`FOOD_LEVEL`、`MOUNT_HEALTH`，不再渲染红心、鸡腿、护甲和原版坐骑血条。
+- `Post` 阶段在 `HOTBAR` 之后绘制整套条状 UI（位于快捷栏/经验条/氧气条上方，182px 宽居中）。
+- 从下到上：饥饿条（6px）→ 生命条（8px，红条 + 居中 `当前 / 最大` 白字阴影）→ 护盾条（6px）→ 伤害吸收金条（6px，仅吸收量 > 0 时出现）。
+- 生命低于 25% 时，红色填充层用 `Math.sin` 做 0.55–1.0 的亮度脉冲。
+- 护盾为 0 时只画暗色底框，不画蓝色填充。
+- 饥饿条用黄色填充，饱和度用 35% alpha 的浅黄色叠加层表示。
+- 创造模式隐藏饥饿条；旁观者隐藏全部；骑马/坐骑时隐藏饥饿条，并把坐骑血量画在生命条位置（文字也显示坐骑血量）。
+- 条贴图统一 256×16；底框缩放到 182×高度，填充层按比例裁剪源宽度再拉伸，支持任意比例。
 
 ## 纹理
 
 | 文件 | 尺寸 | 用途 |
 | --- | --- | --- |
-| `textures/gui/blue_heart.png` | 9×9 | 满心 |
-| `textures/gui/blue_heart_half.png` | 9×9 | 半心（左半） |
-| `textures/gui/blue_heart_background.png` | 9×9 | 空心背景（先画它，再叠满心/半心） |
+| `textures/gui/bar_bg.png` | 256×16 | 通用底框（深色半透明圆角） |
+| `textures/gui/bar_red.png` | 256×16 | 生命条红色填充 |
+| `textures/gui/bar_blue.png` | 256×16 | 护盾条蓝色填充 |
+| `textures/gui/bar_yellow.png` | 256×16 | 饥饿条黄色填充 |
+| `textures/gui/bar_gold.png` | 256×16 | 伤害吸收金色填充 |
 | `textures/mob_effect/shield_regeneration.png` | 18×18 | 护盾恢复图标 |
 | `textures/mob_effect/shield_boost.png` | 18×18 | 护盾提升图标 |
 | `textures/mob_effect/fracture.png` | 18×18 | 破碎 Debuff 图标（裂纹蓝心） |
@@ -198,7 +198,7 @@ gui.leftHeight += rows * rowHeight + (rowHeight != 10 ? 10 - rowHeight : 0);
 | `textures/item/diamond_apple.png` | 16×16 | 钻石苹果物品图标 |
 
 - **不需要 `.png.mcmeta`。** `.mcmeta` 只用于动画纹理或纹理图集配置；这些是静态 GUI/效果图标。效果图标会由 `minecraft:mob_effects` 图集的 directory source 自动拼接，文件名与注册名一致即可（`shield_regeneration`、`shield_boost`）。
-- 蓝心由原版 1.20.1 `icons.png` 的心形裁剪、红→蓝换色而来，保持原版 9×9 轮廓与高光；容器先画、心形后画，深色描边正好露出来。调色板：`#2166FF` 主体、`#1A44C8` 阴影、`#C2DAFF` 高光、`#1B2547` 空心内部、`#000000` 描边。
+- 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD 与 `blue_heart*.png` 已移除。
 - 铁苹果/钻石苹果由原版金苹果 16×16 轮廓换色而来；破碎图标在护盾恢复蓝心上叠加深蓝色裂纹。效果图标保持原版 18×18（16×16 会被图集放大发糊），物品图标为 16×16。
 - 想换风格直接改 `tools/textures/*.json`（像素网格 + 调色板），或替换同名 PNG（保持尺寸）。
 
@@ -208,15 +208,13 @@ gui.leftHeight += rows * rowHeight + (rowHeight != 10 ? 10 - rowHeight : 0);
 python3 tools/generate_texture_specs.py --client-jar /path/to/1.20.1/client.jar
 ```
 
-用 DSH 的 `deterministic-pixel-art` 技能脚本渲染（示例，路径按本机调整）：
+条状 HUD 的 5 张贴图由本地画板脚本直接生成（256×16，输出到 `textures/gui/`）：
 
 ```bash
-python3 -B .../deterministic-pixel-art/scripts/pixel_art.py render \
-  --spec tools/textures/blue_heart.json \
-  --out src/main/resources/assets/blueshield/textures/gui/blue_heart.png \
-  --preview /tmp/blue_heart-preview.png --preview-background 172033 --scale 8 \
-  --max-colors 8 --binary-alpha
+python3 tools/generate_bar_textures.py
 ```
+
+物品/效果图标仍保留可编辑的 `tools/textures/*.json`，可用 `deterministic-pixel-art` 的 `render` 命令按需重绘。
 
 > 注意：这些 PNG 是从 Mojang 原版贴图换色得到的，仅适合个人/学习用途；若要公开发布，建议自行重绘或确认所用材质包的授权。
 
