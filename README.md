@@ -100,8 +100,8 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.3.0.jar
-python3 tools/mixin_lint.py build/libs/blueshield-1.3.0.jar   # 发布前自检
+./gradlew build          # 产物：build/libs/blueshield-1.3.1.jar
+python3 tools/mixin_lint.py build/libs/blueshield-1.3.1.jar   # 发布前自检
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -116,7 +116,7 @@ python3 tools/mixin_lint.py build/libs/blueshield-1.3.0.jar   # 发布前自检
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.3.0.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.3.1.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -132,7 +132,10 @@ python3 tools/mixin_lint.py build/libs/blueshield-1.3.0.jar   # 发布前自检
 - `/enchant` 可以直接刷满级（`getMaxLevel()` 返回上限）；`getMinCost/getMaxCost` 让高等级无法在附魔台自然出现。
 - 战利品/附魔台分类已分开：破盾、破碎使用 `WEAPON`（剑/斧），护盾、快速修复使用 `WEARABLE`（护甲/盾牌）。这样末地城的武器不会再刷出护盾/快速修复，护甲也不会刷出破盾/破碎。弓/弩/三叉戟/TACZ 枪械可用 `/enchant` 或铁砧附魔。
 - 破碎点数**不设上限**，每次命中按附魔等级累加，60 秒后整体消失并清空；最低把上限降到 0。视觉效果里的 amplifier 因原版网络包使用 byte，显示最多到 127，但实际点数继续增长。
-- 触发点：近战走 `LivingHurtEvent` 的攻击者主手；原版箭矢通过 `AbstractArrow#getOwner()` 找射手，读取其主/副手的弓弩；TACZ 通过反射监听 `EntityHurtByGunEvent.Pre`。同一 tick 有去重保护，避免枪械事件和 `LivingHurtEvent` 双算。
+- 触发点：近战走 `LivingHurtEvent` 的攻击者主手；原版箭矢通过 `AbstractArrow#getOwner()` 找射手，读取其主/副手的弓弩；TACZ 通过反射监听 `EntityHurtByGunEvent.Pre`。
+- **攻击者可以是任意 `LivingEntity`，不限于玩家**：僵尸拿附魔剑砍你、骷髅射附魔弓，同样会扣你的盾并叠加破碎。三条路径（近战 / 箭矢 / TACZ）都统一放宽到了 `LivingEntity`。
+- 去重键是 **(攻击者, 目标)** 而不是只按目标：同一个攻击者在同一 tick 因 TACZ 事件重复到达会被丢弃，但**两个不同怪物在同一 tick 各打你一下是两次真实命中，都会结算**。
+- `WeaponEnchantHandler.apply` 先扫描附魔、只有确实带破盾/破碎时才去判 `canAcquireShield(target)`；否则每一次普通近战都要算一次属性。没有护盾的实体（裸牛、关掉 `mobs.enableMobShields` 的生物）不会被「凭空造一个盾再打破」。
 
 ### 食物与多来源护盾提升
 

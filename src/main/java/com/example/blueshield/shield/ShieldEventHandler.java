@@ -108,7 +108,7 @@ public final class ShieldEventHandler {
     private static void applyWeaponEnchantments(DamageSource source, LivingEntity target) {
         if (source.is(DamageTypeTags.IS_PROJECTILE)) {
             if (source.getDirectEntity() instanceof AbstractArrow arrow
-                    && arrow.getOwner() instanceof ServerPlayer shooter) {
+                    && arrow.getOwner() instanceof LivingEntity shooter) {
                 WeaponEnchantHandler.apply(shooter, target,
                         WeaponEnchantHandler.projectileWeapons(shooter));
             }
@@ -116,7 +116,8 @@ public final class ShieldEventHandler {
             return;
         }
 
-        if (source.getEntity() instanceof ServerPlayer attacker) {
+        // Any living attacker, not just ServerPlayer: mob-held Shield Breaker / Fracture must work.
+        if (source.getEntity() instanceof LivingEntity attacker) {
             WeaponEnchantHandler.apply(attacker, target, attacker.getMainHandItem());
         }
     }

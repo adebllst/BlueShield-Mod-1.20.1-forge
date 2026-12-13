@@ -1,7 +1,6 @@
 package com.example.blueshield.compat;
 
 import com.example.blueshield.enchantment.WeaponEnchantHandler;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -39,7 +38,7 @@ public final class TaczCompat {
 
             Object target = invoke(event, "getHurtEntity");
             Object attacker = invoke(event, "getAttacker");
-            if (!(target instanceof LivingEntity hurt) || !(attacker instanceof ServerPlayer shooter)) {
+            if (!(target instanceof LivingEntity hurt) || !(attacker instanceof LivingEntity shooter)) {
                 return;
             }
 

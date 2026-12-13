@@ -23,7 +23,7 @@
 >
 > **卡点仍是同步**：本机没有 git 仓库、没有任何 GitHub 凭据，无法推送。
 
-Blue Shield 已到 **1.3.0**，包含独立护甲/韧性乘区、无上限破碎、完整条状 HUD、吸收固定 /16、护甲/韧性图标、
+Blue Shield 已到 **1.3.1**，包含独立护甲/韧性乘区、无上限破碎、完整条状 HUD、吸收固定 /16、护甲/韧性图标、
 Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令**。
 
 > **2026-12-13 15:4x 追加**：护盾已从「仅玩家」泛化为**任意 `LivingEntity`**。
@@ -31,9 +31,14 @@ Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令*
 > `/blueshield max set|clear|get` 用来把任意实体的护盾上限钉死。
 > 代码用 63 个 stub + 真实 Brigadier 编译通过，容量公式 9 项断言全过。
 
-> **2026-12-13 15:5x 追加（1.3.0）**：新增**下界合金苹果**（锻造台产物，抗性 II + 30 级护盾提升 + 8 级护盾恢复，
-> 3.2 秒进食）和它的 16×16 材质；`mod_version` 升到 **1.3.0**。
+> **2026-12-13 15:5x 追加（1.3.1）**：新增**下界合金苹果**（锻造台产物，抗性 II + 30 级护盾提升 + 8 级护盾恢复，
+> 3.2 秒进食）和它的 16×16 材质；`mod_version` 升到 **1.3.1**。
 > `NetheriteAppleItem` 与 `ModItems` 已用 stub 编译通过；配方/材质/语言键/版本号一致性校验全过。
+
+> **2026-12-13 17:1x 追加**：`mod_version` 由 1.3.0 提到 **1.3.1**。
+> **1.3.0 从未发布**（GitHub 上仍是 1.2.0，本轮所有改动都还没上传），
+> 所以本文档里出现的版本号统一按 1.3.1 理解，产物是 `build/libs/blueshield-1.3.1.jar`。
+> 同时修好了「怪物持械不触发破盾/破碎」（见 §3.11）。
 
 **当前未完成事项：上传 §2.1 的 34 个文件、删除 §2.2 的 9 个过期文件。**
 
@@ -50,8 +55,8 @@ Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令*
 | Jade（可选） | **11.13.3+forge**，`compileOnly`，不装也能跑 |
 | Java | 17 |
 | Gradle Wrapper | 8.1.1 |
-| 模组版本 | **1.3.0** |
-| 构建产物 | `build/libs/blueshield-1.3.0.jar` |
+| 模组版本 | **1.3.1** |
+| 构建产物 | `build/libs/blueshield-1.3.1.jar` |
 | GitHub 仓库 | `adebllst/BlueShield-Mod-1.20.1-forge` |
 | GitHub HEAD 提交 | `1516801a4`（2026-12-12T15:40:11Z，"Add files via upload"） |
 | 最近一次 run | `48992850728`，提交 `1516801a4`，**success** |
@@ -59,7 +64,7 @@ Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令*
 | 最近产物 | artifact `blueshield-jar`，51390 bytes（已含工作台合成配方） |
 | ✅ 构建状态 | **通过**。不存在待定位的编译错误 |
 | ⚠️ CI 缺口 | 该 run 没有 `Lint mixin packaging` 步骤 → `build.yml` 未上传，lint 兜底还没生效 |
-| ⚠️ 未推送内容 | 1.3.0 版本号、Jade 兼容、铁苹果过敏、生物护盾、下界合金苹果、新图标、纹理渲染器（见 §2.1） |
+| ⚠️ 未推送内容 | 1.3.1 版本号、Jade 兼容、铁苹果过敏、生物护盾、下界合金苹果、新图标、纹理渲染器（见 §2.1） |
 
 > 用户明确说过：Minecraft 版本是 **1.20.1**，Forge 是 **47.4.29**。不要再说“Forge 47.2.0”。
 
@@ -338,7 +343,7 @@ effectiveMax  = max(0, (maxOverride ?? baseCapacity) - fracture)
 覆盖值替换基础值，但**破碎照扣**（`override 100 - fracture 10 = 90`）。
 `/blueshield max set 0` = 关掉该实体的护盾。
 
-### 3.10 下界合金苹果（1.3.0）
+### 3.10 下界合金苹果（1.3.1）
 
 `blueshield:netherite_apple`，`NetheriteAppleItem extends ShieldAppleItem`。
 
@@ -358,6 +363,31 @@ effectiveMax  = max(0, (maxOverride ?? baseCapacity) - fracture)
 - 配方 `data/blueshield/recipes/netherite_apple_smithing.json`，类型 `smithing_transform`：
   template `netherite_upgrade_smithing_template` / base `blueshield:diamond_apple` /
   addition `netherite_ingot` / result `blueshield:netherite_apple`。
+
+### 3.11 破盾/破碎对生物生效（1.3.1 修复）
+
+之前 `applyWeaponEnchantments` 只认 `ServerPlayer` 攻击者，导致僵尸/骷髅手里的附魔剑**只是外观**。
+现在三条入口全部放宽到 `LivingEntity`：
+
+| 入口 | 之前 | 现在 |
+| --- | --- | --- |
+| 近战 `LivingHurtEvent` | `source.getEntity() instanceof ServerPlayer` | `instanceof LivingEntity` |
+| 箭矢 `AbstractArrow#getOwner()` | `instanceof ServerPlayer` | `instanceof LivingEntity` |
+| TACZ 枪械（反射） | `instanceof ServerPlayer` | `instanceof LivingEntity` |
+
+`WeaponEnchantHandler.apply` 首参从 `ServerPlayer` 改成 `LivingEntity`；`projectileWeapons` 同理。
+
+**两个配套改动**：
+
+1. **去重键改成 `(攻击者, 目标)`**（`HitKey` record）。原来只按目标 UUID 去重，是为了吃掉 TACZ
+   与 `LivingHurtEvent` 的重复事件；但那样一来「两个僵尸同一 tick 各打一下」会被误判成重复，只算一次。
+   现在同攻击者同 tick 仍去重，不同攻击者各算各的。
+2. **`canAcquireShield(target)` 守卫**，且放在附魔扫描**之后**。放前面会让每一次普通近战都去算属性；
+   放后面则只有真的带破盾/破碎时才判。没有护盾的实体（裸牛、`mobs.enableMobShields=false`）不会被
+   「先凭空造一个盾再打破」。
+
+验证：`javac --release 17` 全量编译 0 error；逻辑用 8 个场景对照过（同 tick 去重 / 不同攻击者不去重 /
+裸手跳过 / 无盾目标跳过 / 自伤跳过）。
 
 ## 4. 构建配置
 
@@ -382,12 +412,12 @@ effectiveMax  = max(0, (maxOverride ?? baseCapacity) - fracture)
 ```properties
 minecraft_version=1.20.1
 forge_version=47.4.29
-mod_version=1.3.0
+mod_version=1.3.1
 ```
 
 `src/main/resources/META-INF/mods.toml`：
 
-- `version="${mod_version}"`，构建时展开为 1.3.0。
+- `version="${mod_version}"`，构建时展开为 1.3.1。
 - Forge 依赖范围 `[47,)`。
 
 `.github/workflows/build.yml`：
@@ -409,7 +439,7 @@ mod_version=1.3.0
 - ❌「Forge 版本还是 47.2.0」→ 两边都已是 47.4.29。
 - ❌「Mixin 运行期崩溃」→ 用户已上传修复，GitHub 上的 `damage/DamageSourceContext` 与两个 mixin 已是新版。
 
-### 5.2 真正剩下的问题：1.3.0 的改动还没同步
+### 5.2 真正剩下的问题：1.3.1 的改动还没同步
 
 GitHub HEAD `1516801a4` 里有 `mixin/DamageSourceContext.java`（旧的死代码）和 3 张 `blue_heart*.png`，
 且 **CI 还没有 lint 步骤**（`build.yml` 没上传）。所以：
@@ -464,7 +494,7 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
    **别把 9 个 `.DS_Store` 拖进去**（见 §2.3）。
 2. 按 **§2.2** 删掉 9 个过期文件（1 号是硬性阻塞项）。
 3. 触发 `Build Forge Mod`（推 main 自动触发，也可 `workflow_dispatch`）。
-4. 预期：`Lint mixin packaging` 打印 `<jar>: 0 error(s), 0 warning(s)`，artifact 变成 `blueshield-1.3.0.jar`。
+4. 预期：`Lint mixin packaging` 打印 `<jar>: 0 error(s), 0 warning(s)`，artifact 变成 `blueshield-1.3.1.jar`。
 5. 若 lint 报错，日志会自动以 `build-log` artifact 上传，不用再手改 workflow。
 
 ### 5.5 已知限制
@@ -479,8 +509,10 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 
 - 本地没有 JDK 17，磁盘只剩约 1.7 GiB，**跑不了 ForgeGradle**。可用的验证手段是 §5.3 的「真实源文件 + stub + `javac --release 17` + `mixin_lint.py`」。
 - 本地目录**不是 git 仓库**（无 `.git`），也没有任何 GitHub 凭据/SSH key，所以 agent 无法 push；只能产出清单让用户网页上传。
-- 用户不希望只给源码 ZIP；目标是可安装的 `blueshield-1.3.0.jar`。
-- 版本沿革：1.2.0 **已知会崩**（第一次受伤即崩）→ 1.2.1 修复运行期 Mixin 缺陷 → 1.3.0 加入 Jade / 过敏 / 生物护盾 / 下界合金苹果。**不要再用 1.2.0 这个号。**
+- 用户不希望只给源码 ZIP；目标是可安装的 `blueshield-1.3.1.jar`。
+- 版本沿革：1.2.0 **已知会崩**（第一次受伤即崩）→ 1.2.1 修复运行期 Mixin 缺陷 →
+  1.3.1 加入 Jade / 铁苹果过敏 / 生物护盾 / 护盾上限命令 / 下界合金苹果 / 怪物持械破盾。
+  **1.3.0 这个号从未发布过**，不要引用。**不要再用 1.2.0 这个号。**
 - GitHub 网页上传不会删除远端旧文件，必须手动删除旧类/旧资源（见 §2.2）。
 - 条状 HUD 使用 `RenderGuiOverlayEvent.Post`（HOTBAR），不是 `RegisterGuiOverlaysEvent`。
 - `CombatRulesMixin` 的 4 参 target 在 1.20.1 不存在；这是刻意移除的。
@@ -495,6 +527,8 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 - 玩家 tick 和非玩家 tick 走两条不同路径（`PlayerTickEvent` / `LivingTickEvent`），
   `LivingTickEvent` 必须跳过玩家，否则玩家的护盾会被 tick 两次。
 - 容量公式用的是 `Attributes.ARMOR`，**不是**遍历背包找盔甲 —— 这正是生物能共用同一套公式的原因。
+- `WeaponEnchantHandler` 的去重键是 `(attacker, target)`；改成只按 target 会让「多怪同 tick 围殴」只结算一次，改成只按 attacker 会让 TACZ 双算。两者都要。
+- 骷髅拿**剑**不会近战：`AbstractSkeleton` 只有 `RangedBowAttackGoal`，没有近战 goal。要让骷髅真正打出破盾/破碎，得给它**附魔弓**（箭矢路径已支持）。
 
 ---
 
@@ -508,13 +542,13 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 全部只在本机，尚未同步。
 
 当前状态：
-- Minecraft 1.20.1 / Forge 47.4.29 / mod_version 1.3.0
+- Minecraft 1.20.1 / Forge 47.4.29 / mod_version 1.3.1
 - 本地路径 /Users/caozhan/BlueShield（注意：不是 git 仓库，没有 .git，也没有 GitHub 凭据，无法 push）
 - GitHub adebllst/BlueShield-Mod-1.20.1-forge，HEAD = 1516801a4（尚无 lint 步骤）
 - 本机只有 JDK 21/24，没有 JDK 17，磁盘只剩约 1.7 GiB，跑不了 ForgeGradle
 
 已完成：护盾泛化到任意 LivingEntity（生物穿盔甲即有盾，mobs.enableMobShields 可关）、
-/blueshield max set|clear|get 命令、Jade 对生物也生效、下界合金苹果（锻造台）+ 材质 + 版本 1.3.0。
+/blueshield max set|clear|get 命令、Jade 对生物也生效、下界合金苹果（锻造台）+ 材质 + 版本 1.3.1。
 待办：按 §2.1 上传 34 个文件、按 §2.2 删除 9 个过期文件，然后触发 Build Forge Mod 复验。
 不要改回 4 参注入，不要把 DamageSourceContext 放回 mixin 包。
 上传时不要带 .DS_Store。

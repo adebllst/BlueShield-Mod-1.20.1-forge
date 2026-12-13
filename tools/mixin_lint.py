@@ -20,7 +20,7 @@ Checks performed on a built jar:
     (`CallbackInfo` for void targets, `CallbackInfoReturnable` otherwise) and its arity matches.
 
 Usage:
-    python3 tools/mixin_lint.py build/libs/blueshield-1.3.0.jar
+    python3 tools/mixin_lint.py build/libs/blueshield-1.3.1.jar
 Exit code 0 = clean, 1 = problems found. Pure stdlib; no ASM, no Gradle.
 """
 
