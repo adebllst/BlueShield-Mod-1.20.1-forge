@@ -3,8 +3,8 @@ package com.example.blueshield.shield;
 import com.example.blueshield.effect.ModEffects;
 import com.example.blueshield.enchantment.ModEnchantments;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
@@ -13,17 +13,37 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Per-player shield state plus the (always live) capacity formula.
+ * Per-entity shield state plus the (always live) capacity formula.
  *
- * <p>Capacity is not stored: it is recomputed from the player's current attributes, armor/hand
- * enchantments, active Shield Boost sources and the Fracture debuff.</p>
+ * <p>Works for <b>any</b> {@link LivingEntity}, not just players: the capacity is derived from the
+ * entity's own {@code armor} / {@code armor_toughness} attributes, so a mob wearing armor gets a
+ * shield from exactly the same formula a player does. The values are still recomputed on demand,
+ * never stored.</p>
+ *
+ * <p><b>Capacity has two layers</b></p>
+ * <ol>
+ *   <li>{@link #baseCapacity(LivingEntity)} — armor + 2 × toughness + Shield enchantment
+ *       + 4 × active Shield Boost levels. This is what "wearing armor" contributes.</li>
+ *   <li>a command override ({@code /blueshield max set}) replaces that whole base, and the
+ *       Fracture debuff is still subtracted afterwards:</li>
+ * </ol>
+ *
+ * <pre>
+ *   effectiveMax = max(0, (override != null ? override : baseCapacity) - fracturePoints)
+ * </pre>
+ *
+ * <p>So an admin-set maximum wins over armor and Shield Boost, but combat-applied Fracture can
+ * still eat into it — that keeps the debuff meaningful. Clear the override with
+ * {@code /blueshield max clear} to go back to the armor-based value.</p>
  *
  * <p>Shield Boost sources are kept separately from the vanilla effect so that several sources can
  * run on independent timers: eating an Iron Apple and a Diamond Apple adds two entries, and when
  * one expires only its own levels are removed.</p>
  *
  * <p>This object is only ever touched from the logical server thread. The client keeps a separate
- * read-only copy in {@link com.example.blueshield.client.ClientShieldData}.</p>
+ * read-only copy of <i>its own</i> shield in
+ * {@link com.example.blueshield.client.ClientShieldData}; other entities are described through
+ * Jade's own sync instead.</p>
  */
 public final class ShieldData {
 
@@ -36,15 +56,19 @@ public final class ShieldData {
     /** Extra shield capacity per level of Shield Boost. */
     public static final float SHIELD_PER_BOOST_LEVEL = 4.0F;
 
-    /** NBT keys used to persist the current shield and Fracture points across logout/login. */
+    /** NBT keys used to persist state across logout/login and chunk unload. */
     public static final String NBT_SHIELD = "blueshield:shield";
     public static final String NBT_FRACTURE = "blueshield:fracture";
+    public static final String NBT_MAX_OVERRIDE = "blueshield:max_override";
 
     private float shield;
     private long lastDamageGameTime;
 
     // Fracture points are intentionally uncapped; the visual effect amplifier is clamped separately.
     private int fracturePoints;
+
+    // Command / API override of the maximum. null means "no override, use the armor formula".
+    private Float maxOverride;
 
     // Independent Shield Boost sources; the vanilla effect is only a visual timer.
     private final List<BoostSource> boostSources = new ArrayList<>();
@@ -59,41 +83,63 @@ public final class ShieldData {
     }
 
     /**
-     * {@code armor + 2 * toughness + Shield enchantment levels + 4 * active boost levels - fracture}.
+     * The armor/boost contribution only: {@code armor + 2 * toughness + Shield enchantment levels
+     * + 4 * active boost levels}. Does <b>not</b> include the command override or Fracture.
      */
-    public static float computeMax(Player player) {
-        double armor = player.getAttributeValue(Attributes.ARMOR);
-        double toughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        int shieldEnchant = shieldEnchantLevel(player);
+    public static float baseCapacity(LivingEntity entity) {
+        double armor = entity.getAttributeValue(Attributes.ARMOR);
+        double toughness = entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        int shieldEnchant = shieldEnchantLevel(entity);
 
-        long now = player.level().getGameTime();
-        int boostLevel = activeBoostLevel(player, now);
-        int fracture = fracturePoints(player);
+        long now = entity.level().getGameTime();
+        int boostLevel = activeBoostLevel(entity, now);
 
-        double max = armor + 2.0D * toughness + shieldEnchant
-                + boostLevel * SHIELD_PER_BOOST_LEVEL - fracture;
-        return (float) Math.max(0.0D, max);
+        double base = armor + 2.0D * toughness + shieldEnchant
+                + boostLevel * SHIELD_PER_BOOST_LEVEL;
+        return (float) Math.max(0.0D, base);
+    }
+
+    /**
+     * The number the shield is actually capped at:
+     * {@code max(0, (override != null ? override : baseCapacity) - fracturePoints)}.
+     */
+    public static float effectiveMax(LivingEntity entity) {
+        return effectiveMax(entity, ShieldManager.peek(entity));
+    }
+
+    /**
+     * Same as {@link #effectiveMax(LivingEntity)} but against explicit state.
+     *
+     * <p>Needed while an entry is being created: it is not in {@link ShieldManager}'s map yet, so
+     * the map-based lookup would miss a restored command override and compute an armor-only
+     * maximum for the initial shield value.</p>
+     */
+    public static float effectiveMax(LivingEntity entity, ShieldData data) {
+        float base = data != null && data.maxOverride != null
+                ? data.maxOverride
+                : baseCapacity(entity);
+        return Math.max(0.0F, base - fracturePoints(entity, data));
     }
 
     /** Sum of Shield enchantment levels on all armor slots and both hands. */
-    private static int shieldEnchantLevel(Player player) {
+    private static int shieldEnchantLevel(LivingEntity entity) {
         int total = 0;
-        for (ItemStack stack : player.getArmorSlots()) {
+        for (ItemStack stack : entity.getArmorSlots()) {
             total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), stack);
         }
-        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), player.getMainHandItem());
-        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), player.getOffhandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), entity.getMainHandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.SHIELD.get(), entity.getOffhandItem());
         return total;
     }
 
     /** Sum of Fast Regen levels on all armor slots and both hands. */
-    private static int fastRegenLevel(Player player) {
+    private static int fastRegenLevel(LivingEntity entity) {
         int total = 0;
-        for (ItemStack stack : player.getArmorSlots()) {
+        for (ItemStack stack : entity.getArmorSlots()) {
             total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), stack);
         }
-        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), player.getMainHandItem());
-        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), player.getOffhandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), entity.getMainHandItem());
+        total += EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FAST_REGEN.get(), entity.getOffhandItem());
         return total;
     }
 
@@ -101,8 +147,8 @@ public final class ShieldData {
      * Current boost levels. Custom food sources are summed; the vanilla effect contributes its own
      * level as well, taking the larger of the two so the effect never double-counts a food source.
      */
-    private static int activeBoostLevel(Player player, long now) {
-        ShieldData data = ShieldManager.peek(player);
+    private static int activeBoostLevel(LivingEntity entity, long now) {
+        ShieldData data = ShieldManager.peek(entity);
         int sourceLevel = 0;
         if (data != null) {
             data.pruneBoostSources(now);
@@ -111,20 +157,36 @@ public final class ShieldData {
             }
         }
 
-        MobEffectInstance effect = player.getEffect(ModEffects.SHIELD_BOOST.get());
+        MobEffectInstance effect = entity.getEffect(ModEffects.SHIELD_BOOST.get());
         int effectLevel = effect == null ? 0 : effect.getAmplifier() + 1;
         return Math.max(sourceLevel, effectLevel);
     }
 
     /** Active Fracture points; each point removes 1 maximum shield. No upper cap. */
-    private static int fracturePoints(Player player) {
-        ShieldData data = ShieldManager.peek(player);
+    private static int fracturePoints(LivingEntity entity, ShieldData data) {
         if (data != null && data.fracturePoints > 0) {
             return data.fracturePoints;
         }
 
-        MobEffectInstance fracture = player.getEffect(ModEffects.FRACTURE.get());
+        MobEffectInstance fracture = entity.getEffect(ModEffects.FRACTURE.get());
         return fracture == null ? 0 : fracture.getAmplifier() + 1;
+    }
+
+    public boolean hasMaxOverride() {
+        return maxOverride != null;
+    }
+
+    /** {@code null} when no override is set. */
+    public Float getMaxOverride() {
+        return maxOverride;
+    }
+
+    public void setMaxOverride(float value) {
+        this.maxOverride = Math.max(0.0F, value);
+    }
+
+    public void clearMaxOverride() {
+        this.maxOverride = null;
     }
 
     public int getFracturePoints() {
@@ -147,8 +209,8 @@ public final class ShieldData {
     }
 
     /** Out-of-combat delay after Fast Regen, floored at {@link #MIN_REGEN_DELAY_TICKS}. */
-    public int getRegenDelayTicks(Player player) {
-        int levels = fastRegenLevel(player);
+    public int getRegenDelayTicks(LivingEntity entity) {
+        int levels = fastRegenLevel(entity);
         return Math.max(MIN_REGEN_DELAY_TICKS, REGEN_DELAY_TICKS - levels * 20);
     }
 

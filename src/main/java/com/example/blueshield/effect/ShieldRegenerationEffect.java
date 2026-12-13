@@ -2,7 +2,6 @@ package com.example.blueshield.effect;
 
 import com.example.blueshield.shield.ShieldData;
 import com.example.blueshield.shield.ShieldManager;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,6 +12,9 @@ import net.minecraft.world.entity.LivingEntity;
  * <p>Restores one shield point on the same cadence as vanilla Regeneration:
  * every {@code 50 >> amplifier} ticks (I: every 50 ticks, II: every 25 ticks, ...).
  * It works independently of the out-of-combat rule and never exceeds the current maximum.</p>
+ *
+ * <p>Works on any {@link LivingEntity}; entities that have no shield yet are ignored rather than
+ * being given one, so applying this effect to a random mob via {@code /effect} does nothing.</p>
  */
 public class ShieldRegenerationEffect extends MobEffect {
 
@@ -26,18 +28,19 @@ public class ShieldRegenerationEffect extends MobEffect {
         if (entity.level().isClientSide()) {
             return;
         }
-        if (!(entity instanceof ServerPlayer player)) {
+
+        ShieldData data = ShieldManager.peek(entity);
+        if (data == null) {
             return;
         }
 
-        ShieldData data = ShieldManager.getOrCreate(player);
-        float maxShield = ShieldData.computeMax(player);
+        float maxShield = ShieldData.effectiveMax(entity);
         if (data.getShield() >= maxShield) {
             return;
         }
 
         data.setShield(Math.min(maxShield, data.getShield() + 1.0F));
-        ShieldManager.syncIfChanged(player, data, maxShield);
+        ShieldManager.syncIfChanged(entity, data, maxShield);
     }
 
     @Override

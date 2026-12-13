@@ -23,13 +23,20 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> SHIELD_REGENERATION =
             MOB_EFFECTS.register("shield_regeneration", ShieldRegenerationEffect::new);
 
-    /** Adds 4 shield capacity per level, applied by {@link com.example.blueshield.shield.ShieldData#computeMax}. */
+    /** Adds 4 shield capacity per level, applied by {@link com.example.blueshield.shield.ShieldData#effectiveMax}. */
     public static final RegistryObject<MobEffect> SHIELD_BOOST =
             MOB_EFFECTS.register("shield_boost", ShieldBoostEffect::new);
 
     /** Harmful debuff applied by the Fracture enchantment; its amplifier is the number of points - 1. */
     public static final RegistryObject<MobEffect> FRACTURE =
             MOB_EFFECTS.register("fracture", FractureEffect::new);
+
+    /**
+     * Iron Apple Allergy: each Iron Apple stacks one level and weakens the next apple's Shield
+     * Boost. Icon: {@code textures/mob_effect/iron_apple_allergy.png} (cracked silver apple).
+     */
+    public static final RegistryObject<MobEffect> IRON_APPLE_ALLERGY =
+            MOB_EFFECTS.register("iron_apple_allergy", IronAppleAllergyEffect::new);
 
     private ModEffects() {
     }

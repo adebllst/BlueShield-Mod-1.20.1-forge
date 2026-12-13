@@ -4,6 +4,7 @@ import com.example.blueshield.effect.ModEffects;
 import com.example.blueshield.shield.ShieldData;
 import com.example.blueshield.shield.ShieldManager;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
@@ -27,12 +28,12 @@ public final class WeaponEnchantHandler {
     private WeaponEnchantHandler() {
     }
 
-    public static void apply(ServerPlayer attacker, ServerPlayer target, ItemStack... weapons) {
+    public static void apply(ServerPlayer attacker, LivingEntity target, ItemStack... weapons) {
         if (attacker == null || target == null || attacker.getUUID().equals(target.getUUID())) {
             return;
         }
 
-        long now = target.serverLevel().getGameTime();
+        long now = target.level().getGameTime();
         Long last = LAST_APPLIED.get(target.getUUID());
         if (last != null && last == now) {
             return;

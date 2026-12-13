@@ -51,11 +51,25 @@ repositories {
         name = 'Sponge'
         url = 'https://repo.spongepowered.org/repository/maven-public/'
     }
+    // Jade (Waila) — optional integration, only resolved at compile time.
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Jade compatibility (@WailaPlugin / IEntityComponentProvider) lives in compat/jade.
+    // compileOnly: the classes are needed to compile, but nothing is bundled or required at
+    // runtime — Jade is not a dependency of this mod. Without Jade installed the plugin class is
+    // simply never discovered, so it is never loaded.
+    compileOnly fg.deobf("maven.modrinth:jade:${jade_version}")
 }
 
 mixin {

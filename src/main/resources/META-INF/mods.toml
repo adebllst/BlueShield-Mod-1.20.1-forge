@@ -26,3 +26,12 @@ description='''${mod_description}'''
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Optional: Jade (玉). Only adds the shield line to Jade's tooltip; the mod works without it.
+# AFTER ordering guarantees our @WailaPlugin is registered once Jade is up.
+[[dependencies.${mod_id}]]
+    modId="jade"
+    mandatory=false
+    versionRange="[11,)"
+    ordering="AFTER"
+    side="BOTH"

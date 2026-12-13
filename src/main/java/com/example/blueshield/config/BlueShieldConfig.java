@@ -23,6 +23,7 @@ public final class BlueShieldConfig {
     public static final ForgeConfigSpec.DoubleValue TOUGHNESS_CONSTANT;
     public static final ForgeConfigSpec.DoubleValue MIN_DAMAGE_MULTIPLIER;
     public static final ForgeConfigSpec.BooleanValue APPLY_TO_ALL_DAMAGE_SOURCES;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_MOB_SHIELDS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -61,6 +62,22 @@ public final class BlueShieldConfig {
                 .define("applyToAllDamageSources", true);
 
         builder.pop();
+
+        builder.comment(
+                "Shield access for non-player entities.",
+                "Players always have a shield; this section controls mobs."
+        ).push("mobs");
+
+        ENABLE_MOB_SHIELDS = builder
+                .comment("true  = a mob whose own armor gives it capacity above 0 acquires a shield",
+                        "        the first time it takes damage, using the same formula as players.",
+                        "false = only players get shields automatically.",
+                        "Mobs can still be given a maximum explicitly with /blueshield max set,",
+                        "which works even when this is false.")
+                .define("enableMobShields", true);
+
+        builder.pop();
+
         SPEC = builder.build();
     }
 

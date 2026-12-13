@@ -28,6 +28,8 @@ BlueShield/
 ├── gradlew / gradlew.bat / gradle/wrapper/
 ├── src/main/java/com/example/blueshield/
 │   ├── BlueShieldMod.java        主类：注册效果、网络
+│   ├── command/
+│   │   └── BlueShieldCommands.java   /blueshield max set|clear|get
 │   ├── shield/
 │   │   ├── ShieldData.java       护盾值 + 实时上限公式
 │   │   ├── ShieldManager.java    服务端 UUID → 护盾状态、持久化、同步
@@ -46,12 +48,16 @@ BlueShield/
 │   │   └── WeaponEnchantHandler.java  近战/箭矢/枪械统一触发
 │   ├── item/
 │   │   ├── ModItems.java
-│   │   └── ShieldAppleItem.java
+│   │   ├── ShieldAppleItem.java        铁苹果 / 钻石苹果
+│   │   └── NetheriteAppleItem.java     下界合金苹果（抗性 II + 3.2 秒进食）
 │   ├── loot/
 │   │   ├── ModLootModifiers.java
 │   │   └── ReplaceItemLootModifier.java
 │   ├── compat/
-│   │   └── TaczCompat.java      反射监听 TACZ 枪械事件
+│   │   ├── TaczCompat.java      反射监听 TACZ 枪械事件
+│   │   └── jade/
+│   │       ├── BlueShieldJadePlugin.java  @WailaPlugin 入口
+│   │       └── ShieldEntityProvider.java  Jade 悬浮框“护盾: x / y”
 │   ├── config/
 │   │   └── BlueShieldConfig.java ForgeConfigSpec（护甲/韧性公式）
 │   ├── mixin/
@@ -72,9 +78,11 @@ BlueShield/
 │   ├── pack.mcmeta
 │   ├── assets/blueshield/lang/{en_us,zh_cn}.json
 │   ├── assets/blueshield/textures/gui/bar_{bg,red,blue,yellow,gold}.png
-│   ├── assets/blueshield/textures/item/{iron_apple,diamond_apple}.png
-│   ├── assets/blueshield/textures/mob_effect/{fracture,shield_boost,shield_regeneration}.png
-│   ├── assets/blueshield/models/item/{iron_apple,diamond_apple}.json
+│   ├── assets/blueshield/textures/item/{iron_apple,diamond_apple,netherite_apple}.png
+│   ├── assets/blueshield/textures/mob_effect/{fracture,shield_boost,shield_regeneration,iron_apple_allergy}.png
+│   ├── assets/blueshield/models/item/{iron_apple,diamond_apple,netherite_apple}.json
+│   ├── data/blueshield/recipes/iron_apple.json, diamond_apple.json        工作台合成
+│   ├── data/blueshield/recipes/netherite_apple_smithing.json              锻造台
 │   └── data/{forge,blueshield}/loot_modifiers/*.json
 ├── docs/hud-bars-preview.png    条状 HUD 贴图预览
 ├── docs/features-preview.png    新增物品/破碎/护盾图标预览
@@ -82,6 +90,7 @@ BlueShield/
     ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成物品/效果纹理规格
     ├── generate_bar_textures.py   生成 5 张 256×16 条状 HUD 贴图
     ├── mixin_lint.py              对打好的 jar 做 Mixin 包/handler 静态检查（见下）
+    ├── render_texture_spec.py     把 tools/textures/*.json 渲染成 PNG（自带，不依赖外部脚本）
     └── textures/*.json            可编辑的像素规格（16×16 / 18×18）
 ```
 
@@ -91,8 +100,8 @@ BlueShield/
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew build          # 产物：build/libs/blueshield-1.2.1.jar
-python3 tools/mixin_lint.py build/libs/blueshield-1.2.1.jar   # 发布前自检
+./gradlew build          # 产物：build/libs/blueshield-1.3.0.jar
+python3 tools/mixin_lint.py build/libs/blueshield-1.3.0.jar   # 发布前自检
 ./gradlew runClient      # 开发客户端
 ./gradlew runServer      # 开发服务端
 ```
@@ -107,7 +116,7 @@ python3 tools/mixin_lint.py build/libs/blueshield-1.2.1.jar   # 发布前自检
 
 1. 在 GitHub 新建一个仓库，把 `BlueShield/` 里的内容上传（`gradlew`、`gradle/`、`src/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`.github/`）。`.github` 是隐藏目录，网页拖拽不方便时，用 “Add file → Create new file” 新建 `.github/workflows/build.yml` 并粘贴文件内容即可。
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
-3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.2.1.jar`，放进 `mods/` 即可。
+3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.3.0.jar`，放进 `mods/` 即可。
 
 ## 扩展内容（本次新增）
 
@@ -127,14 +136,72 @@ python3 tools/mixin_lint.py build/libs/blueshield-1.2.1.jar   # 发布前自检
 
 ### 食物与多来源护盾提升
 
-| 食物 | 护盾提升 | 护盾恢复 |
-| --- | --- | --- |
-| 铁苹果 | V（30 秒） | I（10 秒） |
-| 钻石苹果 | XX（8 分钟） | V（60 秒） |
+| 食物 | 护盾提升 | 护盾恢复 | 额外 |
+| --- | --- | --- | --- |
+| 铁苹果 | V（30 秒），受过敏削弱 | I（10 秒） | — |
+| 钻石苹果 | XX（8 分钟） | V（60 秒） | — |
+| 下界合金苹果 | XXX（10 分钟） | VIII（2 分钟） | 抗性提升 II（10 分钟） |
 
-- **护盾提升**记录在 `ShieldData` 的 `boostSources` 中，每个来源有独立的 `level` 和 `expiresAt`；`computeMax` 对活跃来源求和。先吃铁苹果再吃钻石苹果，8 分钟内总提升是 25 级；钻石苹果结束后只扣掉它自己的 20 级。
+- **护盾提升**记录在 `ShieldData` 的 `boostSources` 中，每个来源有独立的 `level` 和 `expiresAt`；`baseCapacity` 对活跃来源求和。先吃铁苹果再吃钻石苹果，8 分钟内总提升是 25 级；钻石苹果结束后只扣掉它自己的 20 级。
 - 保留 `shield_boost` 效果作为图标/计时显示：显示当前最高来源，来源等级变化时自动刷新；`/effect give` 的等级也会参与 `max(来源总和, 效果等级)`，不会和食物来源重复计算。
 - **护盾恢复**使用原版 `MobEffectInstance` 规则：只保留最高等级，同级刷新持续时间，低级不覆盖；不会叠加。
+
+### 铁苹果过敏（Iron Apple Allergy）
+
+每次吃铁苹果都**必定**获得 60 秒的 `blueshield:iron_apple_allergy`：等级 +1 并把持续时间重置回 60 秒。
+它本身不造成伤害，只削弱**下一次**铁苹果的护盾提升：
+
+```text
+实际获得护盾提升等级 = max(1, 5 - 当前过敏等级)
+当前过敏等级 = 没有该效果 ? 0 : amplifier + 1      ← 按显示等级算（I = 1 级）
+```
+
+关键点：**先读取当前等级算出本次收益，再叠加新的一层**，所以第一颗苹果（此时无过敏 = 0 级）仍然给满 5 级，
+不会自己罚自己：
+
+| 吃第几颗 | 吃之前过敏等级 | 本次护盾提升 | 吃完后过敏等级 |
+| --- | --- | --- | --- |
+| 1 | 0 | V（5 级） | I |
+| 2 | 1 | IV（4 级） | II |
+| 3 | 2 | III（3 级） | III |
+| 4 | 3 | II（2 级） | IV |
+| 5 | 4 | I（1 级） | V |
+| 6+ | 5 及以上 | 强制 I（1 级） | 继续 +1，最多显示到 128 级 |
+
+- **护盾恢复（I，10 秒）不受过敏影响**，每次照常给予。
+- 不同次吃苹果的护盾提升仍是**独立计时**的 `boostSources` 条目，先吃的那颗先到期。
+- **钻石苹果完全不受影响**：不触发过敏，永远给 20 级。
+- 过敏是 `HARMFUL` 类别，可以被牛奶清除；图标是 `textures/mob_effect/iron_apple_allergy.png`（银灰铁苹果 + 黑色裂纹）。
+- amplifier 上限 127：原版效果同步包用 byte 传 amplifier，超出的部分本来就无法显示，而惩罚在第 5 级就已经封底，所以只是保护封包。
+
+### 生物护盾与护盾上限命令
+
+护盾不再只属于玩家：`ShieldManager` 改成按 `LivingEntity` 的 UUID 记账，任何生物都能持有护盾。
+
+- **玩家**：始终有护盾，上限 = `护甲 + 2×韧性 + 护盾附魔 + 4×护盾提升 - 破碎`。
+- **生物**：**穿着盔甲**（`armor + 2×toughness > 0`）时，第一次受到伤害就按同一公式获得护盾。
+  没穿盔甲的生物不会凭空多出护盾，所以牛、裸僵尸不受影响。
+- `mobs.enableMobShields`（默认 `true`）可整体关掉生物护盾；关掉后仍可用命令单独给某个生物设上限。
+- 生物护盾同样走 10 秒脱战回满、破碎、破盾附魔和 Jade 显示。
+
+命令（需要 OP，权限等级 2）：
+
+```text
+/blueshield max set <value> [<targets>]
+/blueshield max clear [<targets>]
+/blueshield max get [<target>]
+```
+
+- 目标用实体选择器，对生物同样有效：`/blueshield max set 60 @e[type=zombie,limit=1]`。
+- 省略目标时作用于执行者自己，方便测试。
+- **覆盖语义**：命令值**替换**「护甲 + 韧性 + 附魔 + 护盾提升」整块，但**破碎照扣**：
+
+```text
+effectiveMax = max(0, (override ?? 基础值) - 破碎点数)
+```
+
+  因此 `/blueshield max set 100` 之后吃 10 点破碎会变成 90；`/blueshield max clear` 回到按护甲计算；
+  `/blueshield max set 0` 等于把该生物的护盾关掉。`/blueshield max get` 会显示当前值、上限和覆盖状态。
 
 ### 战利品替换
 
@@ -162,6 +229,57 @@ I I I     A = apple         D D D     A = apple
 配方文件放在 `src/main/resources/data/blueshield/recipes/`，会被 `processResources` 自动打进 jar，**不需要在代码里注册**。
 注意 1.20.1 的目录名是复数 `recipes/`（单数 `recipe/` 是 1.21 才改的）。
 
+### 下界合金苹果与锻造台配方
+
+终极食物，只能通过**锻造台**获得（不是工作台）：
+
+```text
+模板   netherite_upgrade_smithing_template
+底材   blueshield:diamond_apple
+添加物 netherite_ingot
+产物   blueshield:netherite_apple
+```
+
+配方文件：`src/main/resources/data/blueshield/recipes/netherite_apple_smithing.json`，
+类型 `minecraft:smithing_transform`。
+
+食用效果（全部需要 3.2 秒 = 64 tick，原版食物是 1.6 秒）：
+
+| 效果 | 等级 | 时长 | 说明 |
+| --- | --- | --- | --- |
+| 抗性提升 `minecraft:resistance` | II | 10 分钟 | 原版效果，走 `MobEffects.DAMAGE_RESISTANCE` |
+| 护盾提升 | XXX（30 级） | 10 分钟 | +120 最大护盾，**独立计时** |
+| 护盾恢复 | VIII（8 级） | 2 分钟 | amplifier 7 |
+
+- 30 级护盾提升同样走 `ShieldManager.addBoostSource`，所以和钻石苹果的来源**并行计时**、互不覆盖：
+  先吃钻石苹果再吃下界合金苹果，10 分钟内总上限 +200，白金苹果到期只扣掉它自己的 20 级。
+- **不触发铁苹果过敏**（只有铁苹果带这个惩罚）。
+- 护盾恢复 VIII 沿用原版 `50 >> amplifier` 节奏，amplifier 7 时 `50 >> 7 = 0`，即每 tick 回 1 点 ——
+  这和原版高等级生命恢复的行为一致，属于刻意的终局强度。
+- `getUseDuration` 返回 64 tick，因此不能像普通食物那样在战斗中瞬吃。
+
+### Jade（玉）兼容
+
+`compat/jade/` 下两个类，用 Jade 官方的 `@WailaPlugin` 机制注册，**不需要** `META-INF/services` 或 `mods.toml` 里的入口：
+
+- `BlueShieldJadePlugin` —— `@WailaPlugin`，在 `register()` 里注册服务端数据提供器，在 `registerClient()` 里注册悬浮框组件；
+- `ShieldEntityProvider` —— 同时实现 `IServerDataProvider<EntityAccessor>` 和 `IEntityComponentProvider`。
+
+显示的是一行亮蓝色（`0x00BFFF`）文本：`护盾: 20 / 40`（数值为整数时不带小数点）。
+语言键：`jade.blueshield.shield`；Jade 配置面板里的开关名：`config.jade.plugin_blueshield.entity_shield`。
+
+**数据是怎么同步的**：护盾值只存在于服务端。`ClientShieldData` 只镜像**本地玩家自己**的数值，无法描述
+正在被注视的实体，所以这里没有复用它，而是走 Jade 自己的同步通道——`appendServerData` 在服务端把
+`BlueShieldCurrent` / `BlueShieldMax` 写进 Jade 的 NBT，Jade 约每 250 ms 把它同步到客户端，
+`appendTooltip` 再用 `accessor.getServerData()` 读回来。这样不需要新增网络包。
+
+**能显示哪些实体**：`ShieldManager` 以玩家 UUID 为键，目前只有玩家有护盾，所以实际上显示的是**其他玩家**。
+provider 仍然注册在 `LivingEntity` 上，将来如果给生物发护盾，这里不用改。
+注意：Jade 不显示玩家自己的面板，看自己请用 HUD。
+
+依赖是 `compileOnly`（`gradle.properties` 的 `jade_version`），**不是硬依赖**：没装 Jade 时这个类根本不会被加载。
+`mods.toml` 里声明为 `mandatory=false` + `ordering="AFTER"`。
+
 ### TACZ 兼容
 
 - 不硬依赖 TACZ：只有检测到 `tacz` 才注册 `TaczCompat`，该类没有任何 TACZ import，靠反射读取事件；
@@ -187,16 +305,25 @@ raw
 
 ### 上限与恢复
 
-- `ShieldData.computeMax` 每次需要时实时读取 `Attributes.ARMOR` / `Attributes.ARMOR_TOUGHNESS`、护盾附魔、活跃提升来源、破碎点数和效果；装备/效果变化后，tick 中会把超过新上限的护盾截断。
+- 上限分两层：`ShieldData.baseCapacity` = `护甲 + 2×韧性 + 护盾附魔 + 4×活跃提升等级`；
+  `ShieldData.effectiveMax` = `max(0, (命令覆盖 ?? baseCapacity) - 破碎点数)`。
+  两者每次需要时实时读取 `Attributes.ARMOR` / `Attributes.ARMOR_TOUGHNESS`、护盾附魔、活跃提升来源、破碎点数和效果；
+  装备/效果变化后，tick 中会把超过新上限的护盾截断。
+- 因为用的是 `Attributes.ARMOR` 而不是“玩家背包里的装备”，所以**生物穿盔甲同样吃这套公式**，不需要单独实现。
 - 回盾等待 = `max(60, 200 - 20 × 快速修复等级总和)` tick，即每件装备 -1 秒、最低 3 秒。
 - 计时用 `ServerLevel#getGameTime()`（世界时间，long）而不是 `player.tickCount`，这样跨维度/重登不会因为实体 tick 计数归零而卡住恢复。
 - `ShieldRegenerationEffect` 每 `50 >> amplifier` tick 回 1 点（与生命恢复同节奏，等级过高时每 tick 回 1 点）。
 
 ### 存储与同步
 
-- 服务端 `ShieldManager` 用 `UUID → ShieldData` 保存会话内状态；登出时写入 `player.getPersistentData()` 的 `blueshield:shield`，登录时读回（首次进入为满盾），死亡重生时重置为满盾。
-- `ShieldSyncPacket(shield, max)` 只在数值变化时发送；登录、重生后强制发一次。
-- 客户端只缓存数值，HUD 不参与任何逻辑判定。
+- 服务端 `ShieldManager` 用 `UUID → ShieldData` 保存会话内状态，**键是任意 `LivingEntity` 的 UUID**，不再限于玩家。
+- 数值变化时会镜像到 `entity.getPersistentData()`（`blueshield:shield` / `blueshield:fracture` / `blueshield:max_override`）。
+  Forge 会把这份数据按实体写进区块 NBT，所以玩家重登、生物所在区块卸载后重新加载都能读回。
+- 玩家登出 / 重生、生物离开世界（死亡、消失、跨维度）时会额外 `persist` 并清掉内存条目。
+- `ShieldSyncPacket(shield, max)` **只发给拥有者玩家**（HUD 用），登录、重生后强制发一次；
+  生物的护盾不走这个通道，Jade 需要时通过它自己的 server-data 机制取。
+- 客户端只缓存本地玩家的数值，HUD 不参与任何逻辑判定。
+- 内存条目有 8192 的软上限：超过时优先丢弃非玩家条目，玩家的护盾不会被静默清空；被丢弃的生物条目下次受伤时从 NBT 恢复。
 
 ### 条状 HUD
 
@@ -276,12 +403,15 @@ applyToAllDamageSources = true
 | `textures/mob_effect/shield_regeneration.png` | 18×18 | 护盾恢复图标 |
 | `textures/mob_effect/shield_boost.png` | 18×18 | 护盾提升图标 |
 | `textures/mob_effect/fracture.png` | 18×18 | 破碎 Debuff 图标（裂纹蓝心） |
+| `textures/mob_effect/iron_apple_allergy.png` | 18×18 | 铁苹果过敏图标（裂纹银灰铁苹果） |
 | `textures/item/iron_apple.png` | 16×16 | 铁苹果物品图标 |
 | `textures/item/diamond_apple.png` | 16×16 | 钻石苹果物品图标 |
+| `textures/item/netherite_apple.png` | 16×16 | 下界合金苹果图标（黑褐底 + 暗紫反光） |
 
 - **不需要 `.png.mcmeta`。** `.mcmeta` 只用于动画纹理或纹理图集配置；这些是静态 GUI/效果图标。效果图标会由 `minecraft:mob_effects` 图集的 directory source 自动拼接，文件名与注册名一致即可（`shield_regeneration`、`shield_boost`）。
 - 5 张条贴图统一 256×16，由 `tools/generate_bar_textures.py` 生成：底框为深色半透明圆角，填充层为纵向渐变 + 顶部高光。旧版蓝心 HUD、`blue_heart*.png` 与对应像素规格均已移除；`VanillaHudHider` 已合并回 `CustomHudOverlay`。
-- 铁苹果/钻石苹果由原版金苹果 16×16 轮廓换色而来；破碎图标在护盾恢复蓝心上叠加深蓝色裂纹。效果图标保持原版 18×18（16×16 会被图集放大发糊），物品图标为 16×16。
+- 铁苹果/钻石苹果/下界合金苹果由原版金苹果 16×16 轮廓换色而来（下界合金版沿用同一像素网格，
+只重映射调色板并加两个暗紫 `#9A55D8` 反光像素）；破碎图标在护盾恢复蓝心上叠加深蓝色裂纹；过敏图标把 `iron_apple.json` 居中放进 18×18，再叠一像素宽的黑色裂纹（调色板里多一个 `X` = `0B0B0B`）。效果图标保持原版 18×18（16×16 会被图集放大发糊），物品图标为 16×16。
 - 想换风格直接改 `tools/textures/*.json`（像素网格 + 调色板），或替换同名 PNG（保持尺寸）。
 
 重新从原版 jar 生成规格（需要 Pillow）：
@@ -296,7 +426,16 @@ python3 tools/generate_texture_specs.py --client-jar /path/to/1.20.1/client.jar
 python3 tools/generate_bar_textures.py
 ```
 
-物品/效果图标仍保留可编辑的 `tools/textures/*.json`，可用 `deterministic-pixel-art` 的 `render` 命令按需重绘。
+物品/效果图标仍保留可编辑的 `tools/textures/*.json`，用仓库自带的渲染器重绘（只依赖 Pillow，不再需要外部画板脚本）：
+
+```bash
+python3 tools/render_texture_spec.py \
+  --spec tools/textures/iron_apple_allergy.json \
+  --out src/main/resources/assets/blueshield/textures/mob_effect/iron_apple_allergy.png \
+  --preview /tmp/allergy.png --scale 16 --background 101418
+```
+
+渲染器会检查每行宽度是否一致、用到的字符是否都在调色板里，并强制二值 alpha（避免 Minecraft 最近邻放大时出现半透明脏边）。
 
 > 注意：这些 PNG 是从 Mojang 原版贴图换色得到的，仅适合个人/学习用途；若要公开发布，建议自行重绘或确认所用材质包的授权。
 
@@ -336,11 +475,13 @@ python3 tools/generate_bar_textures.py
 ## 已知限制
 
 - 护盾完全吸收时不播放受伤音效/动画；如需护盾格挡音效，可在 `onLivingHurt` 中加 `SoundEvents.SHIELD_BLOCK`。
-- 没有破盾特效、没有护盾值数字显示、没有配置项；数值都集中在 `ShieldData` 的常量里，便于改。
+- 没有破盾特效；数值常量集中在 `ShieldData`，配置项只有 `damage_reduction.*` 和 `mobs.enableMobShields`。
 - 两个效果暂时没有药水/配方，可用 `/effect` 或数据包获得。
 - 护盾提升的“来源列表”是会话内数据；重登后来源列表清空，但 `shield_boost` 效果本身会随玩家 NBT 保留，因此在效果剩余时间内上限仍然正确，只是多个来源的求和会退化为效果等级。
 - 破碎点数不封顶；效果图标等级因原版效果包使用 byte，显示最多到 127，但实际伤害减免按真实点数计算。
 - TACZ 兼容是反射实现，若 TACZ 改包名/方法名会静默失效；需要时改 `TaczCompat.GUN_HURT_EVENT` 即可。
 - 如果其他模组在本模组之后再次修改 `LivingHurtEvent` 的数值，护盾记账可能与最终伤害不一致（事件处理顺序问题，任何伤害拦截模组都存在）。
-- `ShieldManager` 的会话数据在服务器崩溃时可能丢失最后一段变化（登出/重生时会写入玩家持久数据）。
+- 护盾提升的“来源列表”和护盾值以外的会话状态（如 `lastDamageGameTime`）仍只在内存里，服务器崩溃会重来；护盾值本身在每次变化时已写入实体 NBT。
+- 生物护盾是**按生物 UUID** 记账的：同一种生物的不同个体各自独立。被 `EntityLeaveLevelEvent` 清理后，靠 NBT 在下次受伤时恢复。
+- 未穿盔甲且没有被设过上限的生物没有护盾；给它们 `/effect give ... blueshield:shield_regeneration` 不会自动创建护盾。
 - 溢出部分按补偿后的数值进入原版结算，护甲耐久会按这个数值计算，可能比“真实溢出”略高一点点。
