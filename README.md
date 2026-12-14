@@ -2,21 +2,25 @@
 
 Minecraft **1.20.1** / Forge **47.4.29+** / Java **17** 的护盾模组：在生命值之前额外吸收伤害，用底部条状 HUD 显示生命、护盾、饥饿与伤害吸收。
 
+当前版本：**1.3.1**
+
 ```
 shieldMax = 护甲值 + 2 × 盔甲韧性 + 护盾附魔等级 + 4 × 护盾提升等级 - 破碎点数
 ```
 
+> 命令 `/blueshield max set` 可以覆盖破折号之前的“基础值”，破碎点数仍然会扣减。
+
 ![条状 HUD 贴图预览](docs/hud-bars-preview.png)
 
-![新增物品与效果图标](docs/features-preview.png)
+![物品与效果图标](docs/features-preview.png)
 
 
 - 所有伤害优先由护盾承担；护盾只受**抗性提升**影响，不吃护甲/保护附魔等减免。
 - 护盾耗尽后，超出部分继续走原版结算（护甲、附魔、伤害吸收、生命值）。
 - 10 秒（200 tick）未受伤后护盾自动回满。
-- 两个自定义效果：**护盾恢复**（按生命恢复的节奏回盾）、**护盾提升**（每级 +4 上限）。
-- 新增 4 个附魔、2 种苹果、破碎 Debuff 和 10% 战利品替换；详见下方“扩展内容”。
-- 服务端权威，`SimpleChannel` 同步到客户端；HUD 只显示本地玩家。
+- 四个自定义效果：**护盾恢复**、**护盾提升**、**破碎**、**铁苹果过敏**。
+- 4 个附魔、3 种苹果（铁 / 钻石 / 下界合金）、10% 战利品替换、Jade 显示、`/blueshield` 命令；详见下方“扩展内容”。
+- 服务端权威；本地玩家的护盾用 `SimpleChannel` 同步到 HUD，其他实体的护盾由 Jade 的 server-data 通道读取。
 
 ## 目录结构
 
@@ -33,12 +37,13 @@ BlueShield/
 │   ├── shield/
 │   │   ├── ShieldData.java       护盾值 + 实时上限公式
 │   │   ├── ShieldManager.java    服务端 UUID → 护盾状态、持久化、同步
-│   │   └── ShieldEventHandler.java  LivingHurtEvent / PlayerTickEvent / 登录 / 登出 / 重生
+│   │   └── ShieldEventHandler.java  LivingHurtEvent / LivingTickEvent / PlayerTickEvent / 登录·登出·重生·离场
 │   ├── effect/
 │   │   ├── ModEffects.java       DeferredRegister
 │   │   ├── ShieldRegenerationEffect.java
 │   │   ├── ShieldBoostEffect.java
-│   │   └── FractureEffect.java   破碎 Debuff
+│   │   ├── FractureEffect.java   破碎 Debuff
+│   │   └── IronAppleAllergyEffect.java  铁苹果过敏 Debuff
 │   ├── enchantment/
 │   │   ├── ModEnchantments.java
 │   │   ├── ShieldBreakerEnchantment.java
@@ -85,7 +90,7 @@ BlueShield/
 │   ├── data/blueshield/recipes/netherite_apple_smithing.json              锻造台
 │   └── data/{forge,blueshield}/loot_modifiers/*.json
 ├── docs/hud-bars-preview.png    条状 HUD 贴图预览
-├── docs/features-preview.png    新增物品/破碎/护盾图标预览
+├── docs/features-preview.png    物品与效果图标预览（7 个）
 └── tools/
     ├── generate_texture_specs.py  从原版 1.20.1 客户端 jar 重新生成物品/效果纹理规格
     ├── generate_bar_textures.py   生成 5 张 256×16 条状 HUD 贴图
@@ -118,7 +123,7 @@ python3 tools/mixin_lint.py build/libs/blueshield-1.3.1.jar   # 发布前自检
 2. 打开仓库的 **Actions** → **Build Forge Mod** → **Run workflow**。
 3. 运行完成后，在该次运行的 **Artifacts** 里下载 `blueshield-jar`（GitHub 会打包成 zip），解压得到 `blueshield-1.3.1.jar`，放进 `mods/` 即可。
 
-## 扩展内容（本次新增）
+## 扩展内容
 
 ### 四个附魔
 
@@ -255,7 +260,8 @@ I I I     A = apple         D D D     A = apple
 | 护盾恢复 | VIII（8 级） | 2 分钟 | amplifier 7 |
 
 - 30 级护盾提升同样走 `ShieldManager.addBoostSource`，所以和钻石苹果的来源**并行计时**、互不覆盖：
-  先吃钻石苹果再吃下界合金苹果，10 分钟内总上限 +200，白金苹果到期只扣掉它自己的 20 级。
+  先吃钻石苹果（20 级）再吃下界合金苹果（30 级），10 分钟内合计 50 级 = **+200 护盾上限**；
+  下界合金苹果到期只扣掉它自己的 30 级（120 点），钻石苹果的 20 级仍然保留。
 - **不触发铁苹果过敏**（只有铁苹果带这个惩罚）。
 - 护盾恢复 VIII 沿用原版 `50 >> amplifier` 节奏，amplifier 7 时 `50 >> 7 = 0`，即每 tick 回 1 点 ——
   这和原版高等级生命恢复的行为一致，属于刻意的终局强度。
@@ -276,8 +282,8 @@ I I I     A = apple         D D D     A = apple
 `BlueShieldCurrent` / `BlueShieldMax` 写进 Jade 的 NBT，Jade 约每 250 ms 把它同步到客户端，
 `appendTooltip` 再用 `accessor.getServerData()` 读回来。这样不需要新增网络包。
 
-**能显示哪些实体**：`ShieldManager` 以玩家 UUID 为键，目前只有玩家有护盾，所以实际上显示的是**其他玩家**。
-provider 仍然注册在 `LivingEntity` 上，将来如果给生物发护盾，这里不用改。
+**能显示哪些实体**：任何实际持有护盾数据的 `LivingEntity` —— 玩家，以及穿盔甲、被 `/blueshield max set` 设过上限、
+或身上有护盾提升来源的生物。没穿盔甲的普通生物不会显示这一行（否则每只牛羊都要多一行）。
 注意：Jade 不显示玩家自己的面板，看自己请用 HUD。
 
 依赖是 `compileOnly`（`gradle.properties` 的 `jade_version`），**不是硬依赖**：没装 Jade 时这个类根本不会被加载。
@@ -444,7 +450,7 @@ python3 tools/render_texture_spec.py \
 
 ## 测试清单
 
-### 新功能测试
+### 功能测试
 
 ```mcfunction
 /give @s blueshield:iron_apple
@@ -479,12 +485,14 @@ python3 tools/render_texture_spec.py \
 
 - 护盾完全吸收时不播放受伤音效/动画；如需护盾格挡音效，可在 `onLivingHurt` 中加 `SoundEvents.SHIELD_BLOCK`。
 - 没有破盾特效；数值常量集中在 `ShieldData`，配置项只有 `damage_reduction.*` 和 `mobs.enableMobShields`。
-- 两个效果暂时没有药水/配方，可用 `/effect` 或数据包获得。
+- 四个自定义效果暂未提供对应药水，可用 `/effect` 或数据包获得。
 - 护盾提升的“来源列表”是会话内数据；重登后来源列表清空，但 `shield_boost` 效果本身会随玩家 NBT 保留，因此在效果剩余时间内上限仍然正确，只是多个来源的求和会退化为效果等级。
 - 破碎点数不封顶；效果图标等级因原版效果包使用 byte，显示最多到 127，但实际伤害减免按真实点数计算。
 - TACZ 兼容是反射实现，若 TACZ 改包名/方法名会静默失效；需要时改 `TaczCompat.GUN_HURT_EVENT` 即可。
 - 如果其他模组在本模组之后再次修改 `LivingHurtEvent` 的数值，护盾记账可能与最终伤害不一致（事件处理顺序问题，任何伤害拦截模组都存在）。
-- 护盾提升的“来源列表”和护盾值以外的会话状态（如 `lastDamageGameTime`）仍只在内存里，服务器崩溃会重来；护盾值本身在每次变化时已写入实体 NBT。
+- 护盾值以外的会话状态（如 `lastDamageGameTime`）仍只在内存里，服务器崩溃会重来；护盾值本身在每次变化时已写入实体 NBT。
 - 生物护盾是**按生物 UUID** 记账的：同一种生物的不同个体各自独立。被 `EntityLeaveLevelEvent` 清理后，靠 NBT 在下次受伤时恢复。
 - 未穿盔甲且没有被设过上限的生物没有护盾；给它们 `/effect give ... blueshield:shield_regeneration` 不会自动创建护盾。
+- 生物护盾是**懒创建**的：只在第一次受伤时才建条目，所以刚生成的穿甲生物在被攻击前 Jade 不显示护盾行，第一下伤害会被整盾吸收。
+- 骷髅/流浪者没有近战 AI，给它们剑不会挥砍；要让它们的护盾附魔生效，请给附魔弓（箭矢路径已支持）。
 - 溢出部分按补偿后的数值进入原版结算，护甲耐久会按这个数值计算，可能比“真实溢出”略高一点点。

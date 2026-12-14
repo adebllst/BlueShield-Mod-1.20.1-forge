@@ -40,7 +40,7 @@ Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令*
 > 所以本文档里出现的版本号统一按 1.3.1 理解，产物是 `build/libs/blueshield-1.3.1.jar`。
 > 同时修好了「怪物持械不触发破盾/破碎」（见 §3.11）。
 
-**当前未完成事项：上传 §2.1 的 34 个文件、删除 §2.2 的 9 个过期文件。**
+**当前未完成事项：上传 §2.1 的 4 个文件 + 2 个可选文件、删除 §2.2 的 9 个过期文件。**
 
 ---
 
@@ -70,87 +70,34 @@ Jade 护盾显示、铁苹果过敏，以及**生物护盾 + 护盾上限命令*
 
 ---
 
-## 2. 当前本地与 GitHub 的差异（2026-12-13 重新实测）
+## 2. 当前本地与 GitHub 的差异（2026-12-14 19:xx 重新实测）
 
 核对方法：重新下载 `main` 的 tarball 到 `/tmp/gh-bs`，与 `/Users/caozhan/BlueShield` 做 `diff -rq`。
 
-### 2.0 先看这里：哪些已经传过了，不要重复传
+### 2.0 先看这里：基本已经同步完了
 
-GitHub HEAD 已经是 **`1516801a4`**（2026-12-12T15:40Z，run `48992850728` **success**，artifact 51390 bytes）。
-也就是说下面这些**上一轮已经同步完成**，不用再传：
+用户在 2026-12-13 17:17 前后手动上传了 1.3.1 的主体：`gradle.properties`（1.3.1）、Jade 兼容、
+铁苹果过敏、生物护盾、命令、下界合金苹果、`WeaponEnchantHandler` 的生物攻击者修复、
+`NEXT-CONVERSATION-HANDOFF.md` 等**都已经在 GitHub 上**，两边内容一致。
 
-- `src/main/java/com/example/blueshield/damage/DamageSourceContext.java`
-- `src/main/java/com/example/blueshield/mixin/CombatRulesMixin.java`
-- `src/main/java/com/example/blueshield/mixin/LivingEntityMixin.java`
-- `src/main/resources/data/blueshield/recipes/{iron_apple,diamond_apple}.json`
-- `tools/mixin_lint.py`
+> ⚠️ 唯一还没上的是 `.github/workflows/build.yml`（GitHub 上仍是旧版，没有 `Lint mixin packaging` 步骤，
+> CI 至今没有 lint 兜底），以及本轮刚改的 `README.md` 与 `docs/features-preview.png`。
 
-**但** `build.gradle`、`settings.gradle`、`blueshield.mixins.json` 两边仍然一致，也不用动。
-
-> ⚠️ run `48992850728` 的 step 列表里**没有** `Lint mixin packaging`，说明 `.github/workflows/build.yml` 还没传上去，
-> CI 目前仍未启用 lint 兜底。
-
-### 2.1 还需要上传/覆盖的 34 个文件
-
-> 清单是 `diff -rq` 对 GitHub HEAD 的实测结果。
-> `settings.gradle`、`blueshield.mixins.json`、`mixin/*.java`、`damage/DamageSourceContext.java`、
-> `data/blueshield/recipes/{iron_apple,diamond_apple}.json`、`data/*/loot_modifiers/*`、
-> `textures/gui/*`、`generate_*.py` 两边已一致，**不用再传**。
-
-**A. 覆盖已有文件（22 个）**
+### 2.1 还需要上传/覆盖的 4 个文件
 
 ```text
-.github/workflows/build.yml
-build.gradle
-gradle.properties
-README.md
-NEXT-CONVERSATION-HANDOFF.md
-tools/README.md
-tools/mixin_lint.py
-src/main/resources/META-INF/mods.toml
-src/main/resources/assets/blueshield/lang/en_us.json
-src/main/resources/assets/blueshield/lang/zh_cn.json
-src/main/java/com/example/blueshield/config/BlueShieldConfig.java
-src/main/java/com/example/blueshield/compat/TaczCompat.java
-src/main/java/com/example/blueshield/effect/FractureEffect.java
-src/main/java/com/example/blueshield/effect/ModEffects.java
-src/main/java/com/example/blueshield/effect/ShieldBoostEffect.java
-src/main/java/com/example/blueshield/effect/ShieldRegenerationEffect.java
-src/main/java/com/example/blueshield/enchantment/WeaponEnchantHandler.java
-src/main/java/com/example/blueshield/item/ModItems.java
-src/main/java/com/example/blueshield/item/ShieldAppleItem.java
-src/main/java/com/example/blueshield/shield/ShieldData.java
-src/main/java/com/example/blueshield/shield/ShieldEventHandler.java
-src/main/java/com/example/blueshield/shield/ShieldManager.java
+.github/workflows/build.yml       加 lint / build.log / permissions / timeout / jar 通配符
+README.md                          已同步到 1.3.1 的最新功能描述
+docs/features-preview.png          预览图补上下界合金苹果与过敏图标（7 个图标）
+NEXT-CONVERSATION-HANDOFF.md       本文件（§2 已按 2026-12-14 实测更新）
 ```
 
-**B. 新增文件（12 个）**
-
-```text
-src/main/java/com/example/blueshield/command/BlueShieldCommands.java
-src/main/java/com/example/blueshield/compat/jade/BlueShieldJadePlugin.java
-src/main/java/com/example/blueshield/compat/jade/ShieldEntityProvider.java
-src/main/java/com/example/blueshield/effect/IronAppleAllergyEffect.java
-src/main/java/com/example/blueshield/item/NetheriteAppleItem.java
-src/main/resources/assets/blueshield/models/item/netherite_apple.json
-src/main/resources/assets/blueshield/textures/item/netherite_apple.png
-src/main/resources/assets/blueshield/textures/mob_effect/iron_apple_allergy.png
-src/main/resources/data/blueshield/recipes/netherite_apple_smithing.json
-tools/render_texture_spec.py
-tools/textures/iron_apple_allergy.json
-tools/textures/netherite_apple.json
-```
-
-**C. 可选（本地有、GitHub 没有）**
+**可选（本地有、GitHub 没有）**
 
 ```text
 .gitignore
 .gitattributes
 ```
-
-> 34 个文件用网页逐个传很容易漏（上一轮就漏了 `.github/workflows/build.yml`，导致 CI 至今没有 lint 步骤）。
-> 如果需要，可以写一个 `tools/push_to_github.py`：用 GitHub Git Data API 把「新增 + 修改 + 删除」
-> 合并成**一次原子提交**，只需 `GITHUB_TOKEN` 环境变量，无需 git 仓库。
 
 ### 2.2 需要从 GitHub 删除的 9 个文件
 
@@ -170,8 +117,7 @@ tools/textures/netherite_apple.json
 
 ### 2.3 千万不要上传这些
 
-`diff` 里出现的 9 个 `.DS_Store`（`./`、`./src`、`./tools`、`./src/main/java/...` 各级目录）都是 macOS 垃圾文件，
-`.gitignore` 已忽略它们。网页上传时别把它们拖进去。
+`diff` 里出现的 .DS_Store 都是 macOS 垃圾文件，`.gitignore` 已忽略它们。网页上传时别把它们拖进去。
 
 ## 3. 已实现的特性
 
