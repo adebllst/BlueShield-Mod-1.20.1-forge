@@ -24,8 +24,12 @@ import net.minecraftforge.fml.common.Mod;
  * <p><b>Damage ordering (important for 1.20.1):</b> Forge fires {@link LivingHurtEvent} from
  * {@code LivingEntity#actuallyHurt}, i.e. <i>before</i> armor, enchantment and resistance
  * reduction. {@code event.getAmount()} is therefore raw incoming damage. The shield applies only
- * the Resistance effect itself and then leaves the overflow in the event; vanilla keeps processing
- * it afterwards (armor, enchantments, absorption, then health).</p>
+ * the Resistance effect itself.</p>
+ *
+ * <p><b>Shield-break cancellation:</b> while the shield is above 0 nothing reaches health. If the
+ * hit is smaller than the shield it is absorbed normally; if it would break the shield, the hit and
+ * the shield are both zeroed ("破盾抵消"), and the breaking sound plays. The vanilla overflow path
+ * only runs when the shield was already 0 before the hit.</p>
  *
  * <p><b>Shields are no longer player-only.</b> Every handler here works on a plain
  * {@link LivingEntity}; whether a given entity actually gets a shield is decided by
@@ -86,21 +90,19 @@ public final class ShieldEventHandler {
             return;
         }
 
-        float absorbed = Math.min(currentShield, effectiveDamage);
-        float overflow = effectiveDamage - absorbed;
-        data.setShield(currentShield - absorbed);
-
-        if (overflow <= 0.0F) {
-            // Fully absorbed. Forge skips the rest of actuallyHurt when the amount is <= 0, which
-            // also means no armor durability loss and no hurt animation for a blocked hit.
-            event.setAmount(0.0F);
+        if (effectiveDamage < currentShield) {
+            // Fully absorbed, shield survives.
+            data.setShield(currentShield - effectiveDamage);
         } else {
-            // Vanilla will apply the Resistance effect again after this event. Divide it back out
-            // so the health portion is not reduced twice by Resistance. Armor still applies to
-            // that portion (armor protects health, not the shield), so the final health loss can
-            // be lower than the raw overflow.
-            event.setAmount(overflow / (1.0F - resistance));
+            // Shield-break cancellation: the hit that would break the shield is negated together
+            // with the shield, so nothing reaches health. Only possible while the shield was > 0.
+            data.setShield(0.0F);
+            ShieldManager.playShieldBreakSound(entity);
         }
+
+        // Either way health is untouched: the shield ate the hit, or the breaking hit was
+        // cancelled. Forge skips the rest of actuallyHurt when the amount is <= 0.
+        event.setAmount(0.0F);
 
         ShieldManager.syncIfChanged(entity, data);
     }

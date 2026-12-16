@@ -39,7 +39,12 @@ public class ShieldRegenerationEffect extends MobEffect {
             return;
         }
 
-        data.setShield(Math.min(maxShield, data.getShield() + 1.0F));
+        float before = data.getShield();
+        float after = Math.min(maxShield, before + 1.0F);
+        data.setShield(after);
+        if (before < maxShield && after >= maxShield) {
+            ShieldManager.playShieldFullSound(entity);
+        }
         ShieldManager.syncIfChanged(entity, data, maxShield);
     }
 

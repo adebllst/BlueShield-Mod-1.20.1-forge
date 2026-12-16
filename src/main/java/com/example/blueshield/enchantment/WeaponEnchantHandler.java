@@ -84,6 +84,8 @@ public final class WeaponEnchantHandler {
             // No cap on the actual points; the effect amplifier is clamped only because the
             // vanilla effect packet serializes it as a signed byte.
             data.addFracturePoints(fracture);
+            // No cap on the actual points; the effect amplifier is clamped only because the
+            // vanilla effect packet serializes it as a signed byte.
             int displayAmplifier = Math.min(127, data.getFracturePoints() - 1);
             target.addEffect(new MobEffectInstance(ModEffects.FRACTURE.get(), 1200, displayAmplifier,
                     false, true, true));

@@ -4,6 +4,9 @@ import com.example.blueshield.config.BlueShieldConfig;
 import com.example.blueshield.effect.ModEffects;
 import com.example.blueshield.network.ModNetwork;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -152,7 +155,7 @@ public final class ShieldManager {
 
         long now = entity.level().getGameTime();
 
-        // Milk / expiry removes the visual debuff; drop the uncapped points with it.
+        // Milk / expiry removes the visual debuff; drop the Fracture points with it.
         if (data.getFracturePoints() > 0 && entity.getEffect(ModEffects.FRACTURE.get()) == null) {
             data.clearFracturePoints();
         }
@@ -166,9 +169,25 @@ public final class ShieldManager {
         } else if (data.getShield() < maxShield
                 && now - data.getLastDamageGameTime() >= data.getRegenDelayTicks(entity)) {
             data.setShield(maxShield);
+            playShieldFullSound(entity);
         }
 
         syncIfChanged(entity, data, maxShield);
+    }
+
+    /** Glass shatter: played when a hit breaks the shield. */
+    public static void playShieldBreakSound(LivingEntity entity) {
+        playSoundAt(entity, SoundEvents.GLASS_BREAK, 1.0F, 1.0F);
+    }
+
+    /** Beacon activation: played when the shield refills to its maximum. */
+    public static void playShieldFullSound(LivingEntity entity) {
+        playSoundAt(entity, SoundEvents.BEACON_ACTIVATE, 0.6F, 1.0F);
+    }
+
+    private static void playSoundAt(LivingEntity entity, SoundEvent sound, float volume, float pitch) {
+        entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                sound, SoundSource.PLAYERS, volume, pitch);
     }
 
     /** Adds one independently timed Shield Boost source and refreshes the visual effect. */

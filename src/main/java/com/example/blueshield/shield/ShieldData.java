@@ -64,7 +64,7 @@ public final class ShieldData {
     private float shield;
     private long lastDamageGameTime;
 
-    // Fracture points are intentionally uncapped; the visual effect amplifier is clamped separately.
+    // Fracture points are uncapped; only the visual amplifier is clamped when it is sent.
     private int fracturePoints;
 
     // Command / API override of the maximum. null means "no override, use the armor formula".
@@ -162,7 +162,7 @@ public final class ShieldData {
         return Math.max(sourceLevel, effectLevel);
     }
 
-    /** Active Fracture points; each point removes 1 maximum shield. No upper cap. */
+    /** Active Fracture points; each removes 1 maximum shield. No upper cap. */
     private static int fracturePoints(LivingEntity entity, ShieldData data) {
         if (data != null && data.fracturePoints > 0) {
             return data.fracturePoints;
