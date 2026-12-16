@@ -104,17 +104,21 @@ public final class ShieldManager {
         if (persisted.contains(ShieldData.NBT_FRACTURE)) {
             created.setFracturePoints(persisted.getInt(ShieldData.NBT_FRACTURE));
         }
+        if (persisted.contains(ShieldData.NBT_LAST_DAMAGE)) {
+            created.setLastDamageGameTime(persisted.getLong(ShieldData.NBT_LAST_DAMAGE));
+        }
+        created.readBoostSources(persisted);
 
-        // Must use the overload: `created` is not in the map yet, so effectiveMax(entity) would
-        // ignore the override we just restored from NBT.
-        float maxShield = ShieldData.effectiveMax(entity, created);
+        // Put it in the map first: baseCapacity()/effectiveMax() look the data up by UUID, so the
+        // restored override and boost sources would otherwise be invisible during this call.
+        track(entity, created);
+
+        float maxShield = ShieldData.effectiveMax(entity);
         float initial = maxShield;
         if (persisted.contains(ShieldData.NBT_SHIELD)) {
             initial = Mth.clamp(persisted.getFloat(ShieldData.NBT_SHIELD), 0.0F, maxShield);
         }
         created.setShield(initial);
-
-        track(entity, created);
         return created;
     }
 
@@ -319,10 +323,17 @@ public final class ShieldManager {
         CompoundTag tag = entity.getPersistentData();
         tag.putFloat(ShieldData.NBT_SHIELD, data.getShield());
         tag.putInt(ShieldData.NBT_FRACTURE, data.getFracturePoints());
+        tag.putLong(ShieldData.NBT_LAST_DAMAGE, data.getLastDamageGameTime());
+        data.writeBoostSources(tag);
         if (data.hasMaxOverride()) {
             tag.putFloat(ShieldData.NBT_MAX_OVERRIDE, data.getMaxOverride());
         } else {
             tag.remove(ShieldData.NBT_MAX_OVERRIDE);
         }
+    }
+
+    /** Writes the live state to the entity's persistent data (used when the damage timer moves). */
+    public static void persistState(LivingEntity entity, ShieldData data) {
+        persist(entity, data);
     }
 }

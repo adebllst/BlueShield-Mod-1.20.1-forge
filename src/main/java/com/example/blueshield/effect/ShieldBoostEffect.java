@@ -6,7 +6,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 /**
  * Shield Boost.
  *
- * <p>Each level raises the shield maximum by 4 points (two blue hearts). The bonus is applied in
+ * <p>Each level raises the shield maximum by 1 point. The bonus is applied in
  * {@link com.example.blueshield.shield.ShieldData#effectiveMax(net.minecraft.world.entity.LivingEntity)}
  * instead of through an attribute modifier: adding armor here would also increase vanilla damage
  * reduction, which the shield is explicitly not supposed to grant.</p>

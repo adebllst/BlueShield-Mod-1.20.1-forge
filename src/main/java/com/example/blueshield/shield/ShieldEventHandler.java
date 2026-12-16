@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -59,6 +60,7 @@ public final class ShieldEventHandler {
         ShieldData data = ShieldManager.getOrCreate(entity);
         // Any damage attempt resets the out-of-combat timer, even damage the shield can't absorb.
         data.setLastDamageGameTime(entity.level().getGameTime());
+        ShieldManager.persistState(entity, data);
 
         DamageSource source = event.getSource();
         // Void damage and /kill carry bypasses_invulnerability. They must hit health directly.
@@ -121,6 +123,20 @@ public final class ShieldEventHandler {
         // Any living attacker, not just ServerPlayer: mob-held Shield Breaker / Fracture must work.
         if (source.getEntity() instanceof LivingEntity attacker) {
             WeaponEnchantHandler.apply(attacker, target, attacker.getMainHandItem());
+        }
+    }
+
+    /**
+     * Creates the shield entry as soon as an entity that can hold one enters the level, so Jade
+     * shows the shield row immediately instead of only after the first hit.
+     */
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        if (event.getEntity() instanceof LivingEntity living && ShieldManager.canAcquireShield(living)) {
+            ShieldManager.getOrCreate(living);
         }
     }
 

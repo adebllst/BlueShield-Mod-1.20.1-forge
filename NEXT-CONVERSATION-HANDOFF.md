@@ -23,7 +23,7 @@
 >
 > **卡点仍是同步**：本机没有 git 仓库、没有任何 GitHub 凭据，无法推送。
 
-Blue Shield 已到 **1.3.3**，包含独立护甲/韧性乘区、破碎（无上限）、完整条状 HUD、吸收固定 /16、
+Blue Shield 已到 **1.3.4**，包含独立护甲/韧性乘区、破碎（无上限）、完整条状 HUD、吸收固定 /16、
 护甲/韧性图标、Jade 护盾显示、铁苹果过敏、生物护盾 + 护盾上限命令、下界合金苹果。
 
 > **2026-12-13 15:4x 追加**：护盾已从「仅玩家」泛化为**任意 `LivingEntity`**。
@@ -46,6 +46,15 @@ Blue Shield 已到 **1.3.3**，包含独立护甲/韧性乘区、破碎（无上
 > 版本提到 **1.3.3**，README 按正式 GitHub 风格整体重写。
 > **1.3.2 从未发布**（本地做出来后未上传就直接跳到 1.3.3）。
 
+> **2026-12-16 22:xx 追加**：把「已知限制」里能修的两条修掉 ——
+> ① 生物护盾改为**进入世界即创建**（`EntityJoinLevelEvent`），Jade 首击前就能显示；
+> ② 护盾提升来源列表与回盾计时**写入实体 NBT**，服务器重启不再丢失；
+> 另外 `SHIELD_PER_BOOST_LEVEL` 由 **4 改为 1**（护盾提升每级 +1 上限），README 同步。
+
+> **2026-12-16 22:xx 追加（1.3.4）**：把上一轮那批修正正式定为 **1.3.4**——
+> 护盾提升每级 +1、生物护盾进入世界即创建、护盾提升来源与脱战计时写入 NBT；
+> `README.md` 与 `tools/mixin_lint.py` 的示例同步到 1.3.4。无新增机制。
+
 **当前未完成事项：见 §2（本轮改动重新列出了待上传文件）。**
 
 ---
@@ -61,17 +70,17 @@ Blue Shield 已到 **1.3.3**，包含独立护甲/韧性乘区、破碎（无上
 | Jade（可选） | **11.13.3+forge**，`compileOnly`，不装也能跑 |
 | Java | 17 |
 | Gradle Wrapper | 8.1.1 |
-| 模组版本 | **1.3.3** |
-| 构建产物 | `build/libs/blueshield-1.3.3.jar` |
+| 模组版本 | **1.3.4** |
+| 构建产物 | `build/libs/blueshield-1.3.4.jar` |
 | GitHub 仓库 | `adebllst/BlueShield-Mod-1.20.1-forge` |
-| GitHub HEAD 提交 | `354c9ccfd`（2026-12-14T11:17:20Z，"Add files via upload"） |
-| 最近一次 run | `49273951937`，提交 `354c9ccfd`，**success** |
-| run 链接 | https://github.com/adebllst/BlueShield-Mod-1.20.1-forge/actions/runs/49273951937 |
-| GitHub 上的版本 | **1.3.1**（本地 1.3.3 未上传） |
+| GitHub HEAD 提交 | `99ba97b21`（2026-12-16T14:01Z，"Add files via upload"） |
+| 最近一次 run | `49814419149`，提交 `99ba97b21`，**success** |
+| run 链接 | https://github.com/adebllst/BlueShield-Mod-1.20.1-forge/actions/runs/49814419149 |
+| GitHub 上的版本 | **1.3.3**（HEAD `99ba97b21`）；本地 **1.3.4** 未上传 |
 | 最近产物 | artifact `blueshield-jar`（对应 1.3.1） |
 | ✅ 构建状态 | **通过**。不存在待定位的编译错误 |
 | ⚠️ CI 缺口 | 该 run 没有 `Lint mixin packaging` 步骤 → `build.yml` 未上传，lint 兜底还没生效 |
-| ⚠️ 未推送内容 | 1.3.3 版本号、破盾抵消、破盾/回满音效、破碎无上限、重写的 README（见 §2.1） |
+| ⚠️ 未推送内容 | 1.3.4 版本号、护盾提升每级 +1、生物盾预创建、boost/计时持久化（见 §2.1） |
 
 > 用户明确说过：Minecraft 版本是 **1.20.1**，Forge 是 **47.4.29**。不要再说“Forge 47.2.0”。
 
@@ -83,24 +92,23 @@ Blue Shield 已到 **1.3.3**，包含独立护甲/韧性乘区、破碎（无上
 
 ### 2.0 先看这里
 
-用户已在 2026-12-14 上传了 1.3.1 的主体，GitHub HEAD 现在是 `354c9ccfd`
-（run `49273951937` **success**，但 step 列表里仍**没有** `Lint mixin packaging`）。
+用户已在 2026-12-16 22:01（上海时间）上传了 1.3.3 的主体，GitHub HEAD 现在是 **`99ba97b21`**
+（run `49814419149` **success**，但 step 列表里仍**没有** `Lint mixin packaging`）。
 
-本轮（1.3.3）在本地新增/修改了 10 个文件，都还没上传。
+本轮（1.3.4：护盾提升 +1/级、生物盾预创建、护盾提升来源与计时持久化、版本号）改了 9 个文件，都还没上传。
 
-### 2.1 需要上传/覆盖的 10 个文件
+### 2.1 需要上传/覆盖的 9 个文件
 
 ```text
 .github/workflows/build.yml       补 lint / build.log / permissions / timeout / jar 通配符
-README.md                         按 1.3.3 正式重写（含破盾抵消、音效、破碎无上限）
-gradle.properties                 mod_version 1.3.1 -> 1.3.3
-tools/mixin_lint.py               usage 示例 jar 名 -> 1.3.3
+README.md                         同步「+1/级」「预创建」「持久化」+ 版本 1.3.4
+gradle.properties                 mod_version 1.3.3 -> 1.3.4
+tools/mixin_lint.py               usage 示例 jar 名 -> 1.3.4
 NEXT-CONVERSATION-HANDOFF.md      本文件
-src/main/java/com/example/blueshield/shield/ShieldData.java           破碎恢复无上限
-src/main/java/com/example/blueshield/shield/ShieldEventHandler.java   破盾抵消 + 破裂音效
-src/main/java/com/example/blueshield/shield/ShieldManager.java        破裂/回满音效
-src/main/java/com/example/blueshield/effect/ShieldRegenerationEffect.java  回满音效
-src/main/java/com/example/blueshield/enchantment/WeaponEnchantHandler.java 破碎显示等级回到 127 上限
+src/main/java/com/example/blueshield/effect/ShieldBoostEffect.java        护盾提升描述改为每级 +1
+src/main/java/com/example/blueshield/shield/ShieldData.java              SHIELD_PER_BOOST_LEVEL=1 + boost NBT 读写
+src/main/java/com/example/blueshield/shield/ShieldEventHandler.java      生物进世界即建盾 + 受伤计时持久化
+src/main/java/com/example/blueshield/shield/ShieldManager.java           持久化 boost 来源/计时 + 创建顺序修正
 ```
 
 **B. 可选（本地有、GitHub 没有）**
@@ -136,7 +144,7 @@ src/main/java/com/example/blueshield/enchantment/WeaponEnchantHandler.java 破�
 
 - 伤害先由护盾承担；护盾只受**抗性提升**影响。
 - **破盾抵消**：护盾 > 0 时，单次伤害 ≥ 剩余护盾 → 护盾归零且该次伤害归零；护盾本来就是 0 才走原版结算。
-- 护盾上限 = 护甲 + 2×韧性 + 护盾附魔 + 4×Shield Boost 等级 - 破碎点数。
+- 护盾上限 = 护甲 + 2×韧性 + 护盾附魔 + 1×Shield Boost 等级 - 破碎点数。
 - 停止受伤 10 秒后恢复（快速修复每级 -1 秒，最低 3 秒）。
 - 音效：破盾 → `SoundEvents.GLASS_BREAK`；护盾回满 → `SoundEvents.BEACON_ACTIVATE`。
 - 护盾值服务端保存，客户端 HUD 同步。
@@ -371,12 +379,12 @@ effectiveMax  = max(0, (maxOverride ?? baseCapacity) - fracture)
 ```properties
 minecraft_version=1.20.1
 forge_version=47.4.29
-mod_version=1.3.3
+mod_version=1.3.4
 ```
 
 `src/main/resources/META-INF/mods.toml`：
 
-- `version="${mod_version}"`，构建时展开为 1.3.3。
+- `version="${mod_version}"`，构建时展开为 1.3.4。
 - Forge 依赖范围 `[47,)`。
 
 `.github/workflows/build.yml`：
@@ -398,9 +406,9 @@ mod_version=1.3.3
 - ❌「Forge 版本还是 47.2.0」→ 两边都已是 47.4.29。
 - ❌「Mixin 运行期崩溃」→ 用户已上传修复，GitHub 上的 `damage/DamageSourceContext` 与两个 mixin 已是新版。
 
-### 5.2 真正剩下的问题：1.3.3 的改动还没同步
+### 5.2 真正剩下的问题：1.3.4 的改动还没同步
 
-GitHub HEAD `354c9ccfd` 是 1.3.1 阶段的代码；本地 1.3.3 多了破盾抵消、音效、破碎无上限和重写的 README。
+GitHub HEAD `99ba97b21` 是 1.3.3 的代码；本地 1.3.4 多了护盾提升每级 +1、生物盾预创建、boost 来源与脱战计时持久化。
 另外 GitHub 上还残留 9 个过期文件（`mixin/DamageSourceContext.java`、`blue_heart*.png` 等），
 且 **CI 仍没有 lint 步骤**（`build.yml` 没上传）。
 - 孤儿文件虽然暂时无害，一旦 lint 上线就会让构建变红。
@@ -440,11 +448,11 @@ javac --release 17 -proc:none -cp . -d out \
 3. 其余是 stub 缺失（`Level.isClientSide()` 方法与字段并存、`Component implements Message` 等），
    顺带确认了 `Level` 同时有 `isClientSide` 字段和 `isClientSide()` 方法（项目里两种写法都在用）。
 
-**（B3）1.3.3 全量编译**（`/tmp/bsv5/`，66 个 stub + 真实 Brigadier 1.1.8）：`javac --release 17` **exit 0**，
+**（B3）1.3.4 全量编译**（`/tmp/bsv5/`，66 个 stub + 真实 Brigadier 1.1.8）：`javac --release 17` **exit 0**，
 覆盖 `shield/*`、`config`、`command`、`item`、`effect`、`WeaponEnchantHandler`、`compat/jade`、`TaczCompat`。
 
 **（C）数值表逐项对照**验收公式，`0→5 / 2→3 / 4→1 / 5+→1` 全部 PASS，钻石苹果恒 20，破碎层数无上限。
-**容量/覆盖公式**另跑 9 条断言全 PASS：钻石玩家 36、护盾提升 V 后 56、附魔 III 后 39、
+**容量/覆盖公式**另跑 9 条断言全 PASS：钻石玩家 36、护盾提升 V 后 41（4 点/级时为 56）、附魔 III 后 39、
 override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、override 0 关闭、裸生物 0 不建盾、带甲生物 > 0 建盾。
 
 **（D）静态校验**：全部 `*.json` 可解析、`mods.toml` 展开后可被 TOML 解析、语言键齐全、
@@ -456,7 +464,7 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
    **别把 9 个 `.DS_Store` 拖进去**（见 §2.3）。
 2. 按 **§2.2** 删掉 9 个过期文件（1 号是硬性阻塞项）。
 3. 触发 `Build Forge Mod`（推 main 自动触发，也可 `workflow_dispatch`）。
-4. 预期：`Lint mixin packaging` 打印 `<jar>: 0 error(s), 0 warning(s)`，artifact 变成 `blueshield-1.3.3.jar`。
+4. 预期：`Lint mixin packaging` 打印 `<jar>: 0 error(s), 0 warning(s)`，artifact 变成 `blueshield-1.3.4.jar`。
 5. 若 lint 报错，日志会自动以 `build-log` artifact 上传，不用再手改 workflow。
 
 ### 5.5 已知限制
@@ -471,10 +479,11 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 
 - 本地没有 JDK 17，磁盘只剩约 1.7 GiB，**跑不了 ForgeGradle**。可用的验证手段是 §5.3 的「真实源文件 + stub + `javac --release 17` + `mixin_lint.py`」。
 - 本地目录**不是 git 仓库**（无 `.git`），也没有任何 GitHub 凭据/SSH key，所以 agent 无法 push；只能产出清单让用户网页上传。
-- 用户不希望只给源码 ZIP；目标是可安装的 `blueshield-1.3.3.jar`。
+- 用户不希望只给源码 ZIP；目标是可安装的 `blueshield-1.3.4.jar`。
 - 版本沿革：1.2.0 **已知会崩**（第一次受伤即崩）→ 1.2.1 修复运行期 Mixin 缺陷 →
   1.3.1 加入 Jade / 铁苹果过敏 / 生物护盾 / 护盾上限命令 / 下界合金苹果 / 怪物持械破盾；
-  1.3.3 确认破盾抵消 / 破盾与回满音效 / 破碎无上限 / 正式 README。
+  1.3.3 确认破盾抵消 / 破盾与回满音效 / 破碎无上限 / 正式 README；
+  1.3.4 护盾提升改为每级 +1、生物盾进入世界即创建、护盾提升来源与脱战计时写入 NBT。
   **1.3.0 这个号从未发布过**，不要引用。**不要再用 1.2.0 这个号。**
 - GitHub 网页上传不会删除远端旧文件，必须手动删除旧类/旧资源（见 §2.2）。
 - 条状 HUD 使用 `RenderGuiOverlayEvent.Post`（HOTBAR），不是 `RegisterGuiOverlaysEvent`。
@@ -485,8 +494,8 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 - Jade 依赖是 `compileOnly`，**不要**改成 `implementation`，否则会把 Jade 变成事实上的硬依赖。
 - **贴图管线不再依赖外部画板脚本**：用 `tools/render_texture_spec.py` + `tools/textures/*.json`。图标导出后务必确认 18×18、二值 alpha。
 - 过敏等级按**显示等级**（amplifier + 1）算，0 = 无该效果；顺序必须是「先算收益，再叠层」，否则第一颗苹果会被自己罚。
-- 生物护盾的判定是**惰性**的：只在 `LivingHurtEvent` 里调 `canAcquireShield`，绝不能在 `LivingTickEvent` 里 `getOrCreate`，
-  否则会给世界上每只生物都记账。
+- 生物护盾在 `EntityJoinLevelEvent`（进入世界时）就 `getOrCreate`，`LivingHurtEvent` 里再兜底；
+  **绝不能**在 `LivingTickEvent` 里 `getOrCreate`，否则会给世界上每只生物每 tick 记账。
 - 玩家 tick 和非玩家 tick 走两条不同路径（`PlayerTickEvent` / `LivingTickEvent`），
   `LivingTickEvent` 必须跳过玩家，否则玩家的护盾会被 tick 两次。
 - 容量公式用的是 `Attributes.ARMOR`，**不是**遍历背包找盔甲 —— 这正是生物能共用同一套公式的原因。
@@ -500,21 +509,18 @@ override 100 覆盖装甲、override 100 遇破碎 10 变 90、低位夹到 0、
 ```text
 继续 BlueShield 项目，先读 /Users/caozhan/BlueShield/NEXT-CONVERSATION-HANDOFF.md 的 §0 和 §2。
 
-背景更正（重要）：这个项目并没有"构建失败"。GitHub run 48992850728（提交 1516801a4）是 success。
-上一轮的 Mixin 运行期缺陷已由用户手动上传修复。本轮新增 Jade 兼容、铁苹果过敏、裂纹图标，
-全部只在本机，尚未同步。
-
 当前状态：
-- Minecraft 1.20.1 / Forge 47.4.29 / mod_version 1.3.3
-- 本地路径 /Users/caozhan/BlueShield（注意：不是 git 仓库，没有 .git，也没有 GitHub 凭据，无法 push）
-- GitHub adebllst/BlueShield-Mod-1.20.1-forge，HEAD = 1516801a4（尚无 lint 步骤）
-- 本机只有 JDK 21/24，没有 JDK 17，磁盘只剩约 1.7 GiB，跑不了 ForgeGradle
+- Minecraft 1.20.1 / Forge 47.4.29 / mod_version 1.3.4
+- 本地路径 /Users/caozhan/BlueShield（不是 git 仓库，没有 .git，也没有 GitHub 凭据，无法 push）
+- GitHub adebllst/BlueShield-Mod-1.20.1-forge，HEAD = 99ba97b21（1.3.3，run 49814419149 success，尚无 lint 步骤）
+- 本机只有 JDK 21/24，没有 JDK 17，磁盘约 1.7 GiB，跑不了 ForgeGradle
+- 验证手段：/Users/caozhan/.bsverify 的 stub 环境 + 真实 Brigadier，`javac --release 17`
 
-已完成：护盾泛化到任意 LivingEntity（生物穿盔甲即有盾，mobs.enableMobShields 可关）、
-/blueshield max set|clear|get 命令、Jade 对生物也生效、下界合金苹果（锻造台）+ 材质 + 版本 1.3.3。
-待办：按 §2.1 上传 34 个文件、按 §2.2 删除 9 个过期文件，然后触发 Build Forge Mod 复验。
-不要改回 4 参注入，不要把 DamageSourceContext 放回 mixin 包。
-上传时不要带 .DS_Store。
+已完成：破盾抵消、破盾/回满音效、破碎无上限、护盾提升每级 +1、
+生物护盾（进世界即创建，Jade 可显示）、护盾提升来源与脱战计时写入实体 NBT、下界合金苹果、Jade/TACZ 兼容。
+
+待办：按 §2.1 上传未同步文件、按 §2.2 删除 9 个过期文件，然后触发 Build Forge Mod 复验。
+不要改回 4 参注入，不要把 DamageSourceContext 放回 mixin 包，上传时不要带 .DS_Store。
 ```
 
 ---

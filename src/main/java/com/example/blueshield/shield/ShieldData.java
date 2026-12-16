@@ -2,6 +2,8 @@ package com.example.blueshield.shield;
 
 import com.example.blueshield.effect.ModEffects;
 import com.example.blueshield.enchantment.ModEnchantments;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -23,7 +25,7 @@ import java.util.List;
  * <p><b>Capacity has two layers</b></p>
  * <ol>
  *   <li>{@link #baseCapacity(LivingEntity)} — armor + 2 × toughness + Shield enchantment
- *       + 4 × active Shield Boost levels. This is what "wearing armor" contributes.</li>
+ *       + 1 × active Shield Boost levels. This is what "wearing armor" contributes.</li>
  *   <li>a command override ({@code /blueshield max set}) replaces that whole base, and the
  *       Fracture debuff is still subtracted afterwards:</li>
  * </ol>
@@ -54,12 +56,14 @@ public final class ShieldData {
     public static final int MIN_REGEN_DELAY_TICKS = 60;
 
     /** Extra shield capacity per level of Shield Boost. */
-    public static final float SHIELD_PER_BOOST_LEVEL = 4.0F;
+    public static final float SHIELD_PER_BOOST_LEVEL = 1.0F;
 
     /** NBT keys used to persist state across logout/login and chunk unload. */
     public static final String NBT_SHIELD = "blueshield:shield";
     public static final String NBT_FRACTURE = "blueshield:fracture";
     public static final String NBT_MAX_OVERRIDE = "blueshield:max_override";
+    public static final String NBT_LAST_DAMAGE = "blueshield:last_damage";
+    public static final String NBT_BOOST_SOURCES = "blueshield:boost_sources";
 
     private float shield;
     private long lastDamageGameTime;
@@ -268,6 +272,42 @@ public final class ShieldData {
 
     public void clearBoostSources() {
         boostSources.clear();
+    }
+
+    /**
+     * Writes the independent boost sources into the entity's persistent data, so stacked apples
+     * survive a server restart instead of degrading to the visual effect's single level.
+     */
+    public void writeBoostSources(CompoundTag tag) {
+        if (boostSources.isEmpty()) {
+            tag.remove(NBT_BOOST_SOURCES);
+            return;
+        }
+        ListTag list = new ListTag();
+        for (BoostSource source : boostSources) {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("level", source.level);
+            entry.putLong("expiresAt", source.expiresAt);
+            list.add(entry);
+        }
+        tag.put(NBT_BOOST_SOURCES, list);
+    }
+
+    /** Restores what {@link #writeBoostSources(CompoundTag)} wrote. */
+    public void readBoostSources(CompoundTag tag) {
+        boostSources.clear();
+        if (!tag.contains(NBT_BOOST_SOURCES, 9)) {
+            return;
+        }
+        ListTag list = tag.getList(NBT_BOOST_SOURCES, 10);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entry = list.getCompound(i);
+            int level = entry.getInt("level");
+            long expiresAt = entry.getLong("expiresAt");
+            if (level > 0) {
+                boostSources.add(new BoostSource(level, expiresAt));
+            }
+        }
     }
 
     public float getShield() {

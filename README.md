@@ -2,7 +2,7 @@
 
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-green.svg)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-47.4.29%2B-orange.svg)](https://files.minecraftforge.net/)
-[![Version](https://img.shields.io/badge/version-1.3.3-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-1.3.4-blue.svg)]()
 [![Java](https://img.shields.io/badge/Java-17-red.svg)]()
 
 > 为玩家与生物添加独立护盾系统、自定义条形 HUD、专属附魔与护盾食物。
@@ -37,9 +37,9 @@
 | 模组名称 | 蓝心护盾（BlueShield） |
 | 适配版本 | Minecraft **1.20.1** / Forge **47.4.29+** |
 | Java | 17 |
-| 当前版本 | **1.3.3** |
+| 当前版本 | **1.3.4** |
 | 模组 ID | `blueshield` |
-| 构建产物 | `blueshield-1.3.3.jar` |
+| 构建产物 | `blueshield-1.3.4.jar` |
 
 ![物品与效果图标](docs/features-preview.png)
 
@@ -50,13 +50,15 @@
 ### 护盾上限公式
 
 ```text
-护盾上限 = 护甲值 + 2 × 盔甲韧性 + 护盾附魔等级 + 4 × 护盾提升等级 − 破碎层数
+护盾上限 = 护甲值 + 2 × 盔甲韧性 + 护盾附魔等级 + 1 × 护盾提升等级 − 破碎层数
 ```
 
 - 各项实时计算，装备/效果变化后立即生效。
 - 上限最低为 0，不会变成负数。
 - 管理员可用 `/blueshield max set` 覆盖「护甲 + 韧性 + 附魔 + 护盾提升」这一整块**基础值**；
   **破碎仍然会扣减**（见[命令](#命令)）。
+- 护盾值、破碎层数、护盾提升来源与命令上限覆盖都会写入实体持久数据（NBT），
+  服务器重启或区块重载后恢复。
 
 ### 伤害结算
 
@@ -79,7 +81,8 @@
 
 ### 全实体生效
 
-- 所有**穿装备的 `LivingEntity`**（包括僵尸、骷髅等怪物）都拥有护盾。
+- 所有**穿装备的 `LivingEntity`**（包括僵尸、骷髅等怪物）都拥有护盾；生物进入世界时即创建护盾数据，
+  Jade 在首次受击前就能显示护盾行。
 - 玩家始终有护盾；怪物在装备提供护甲/韧性（`armor + 2 × toughness > 0`）时，
   首次受到伤害即按同一公式获得护盾。
 - 可配置 `mobs.enableMobShields = false` 关闭怪物护盾（玩家不受影响）。
@@ -243,7 +246,7 @@ enableMobShields = true
 ## 安装
 
 1. 安装 **Forge 1.20.1**（47.x）。
-2. 把 `blueshield-1.3.3.jar` 放入游戏目录的 `mods/` 文件夹。
+2. 把 `blueshield-1.3.4.jar` 放入游戏目录的 `mods/` 文件夹。
 3. 可选：同时安装 Jade、TACZ 以获得兼容功能。
 4. 启动游戏即可。
 
@@ -254,7 +257,7 @@ enableMobShields = true
 ### GitHub Actions 自动构建
 
 仓库已配置工作流：推送或手动运行 **Actions → Build Forge Mod**，
-完成后在该次运行的 **Artifacts** 中下载 `blueshield-jar`，解压得到 `blueshield-1.3.3.jar`。
+完成后在该次运行的 **Artifacts** 中下载 `blueshield-jar`，解压得到 `blueshield-1.3.4.jar`。
 
 ### 本地构建
 
@@ -262,7 +265,7 @@ enableMobShields = true
 
 ```bash
 ./gradlew build
-# 产物：build/libs/blueshield-1.3.3.jar
+# 产物：build/libs/blueshield-1.3.4.jar
 ```
 
 开发环境：
@@ -295,10 +298,7 @@ finalDamage         = damage × multiplier
 ## 已知限制
 
 - 护盾完全吸收时伤害被置 0，因此不会播放受伤动画，也不消耗护甲耐久。
-- 生物护盾是懒创建的：怪物首次受伤时才建立条目，因此在此之前 Jade 不会显示护盾行；
-  该次伤害会被完整的初始护盾抵消。
 - 骷髅、流浪者没有近战 AI，给它们剑不会挥砍；要让它们的护盾附魔生效请使用附魔弓。
-- 护盾提升的来源列表与会话状态只在内存中，服务器重启后清空；护盾值本身会写入实体 NBT。
 - TACZ 兼容通过反射实现，若 TACZ 修改类名/方法名会静默失效。
 - 若其他模组在本模组之后修改 `LivingHurtEvent` 的伤害数值，护盾记账可能与最终伤害不一致。
 - 破碎层数无上限，但效果图标上的等级最多显示到 127（原版网络包用 byte 传 amplifier），实际扣减不受影响。
